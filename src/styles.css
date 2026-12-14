@@ -942,6 +942,18 @@ body {
   color: #93c5fd;
 }
 
+#page-structure-studio .sample-pill-offline {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.32);
+  color: #6ee7b7;
+}
+
+#page-structure-studio .sample-pill-offline:hover {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(16, 185, 129, 0.55);
+  color: #ffffff;
+}
+
 #page-structure-studio .loading-row {
   display: none;
   align-items: center;

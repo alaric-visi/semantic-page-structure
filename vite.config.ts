@@ -1,6 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { handleAnalyzeRequest } from './src/lib/api-handler';
+import { handleApiRequest } from './src/lib/api-handler';
 
 function pageStructureApiPlugin(): Plugin {
   return {
@@ -11,7 +11,9 @@ function pageStructureApiPlugin(): Plugin {
           const url = req.url?.split('?')[0] ?? '';
           if (
             url !== '/api/page-structure/analyze' &&
-            url !== '/api/analyze'
+            url !== '/api/analyze' &&
+            url !== '/api/keywords/volume' &&
+            url !== '/api/volume'
           ) {
             return next();
           }
@@ -38,7 +40,7 @@ function pageStructureApiPlugin(): Plugin {
                   : undefined,
             });
 
-            const webRes = await handleAnalyzeRequest(webReq);
+            const webRes = await handleApiRequest(webReq);
             res.statusCode = webRes.status;
             webRes.headers.forEach((val, key) => {
               res.setHeader(key, val);

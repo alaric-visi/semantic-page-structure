@@ -126,6 +126,14 @@
               </svg>
               <span>New Analysis</span>
             </button>
+            <button type="button" class="nav-item" id="navLoadTestData" title="Populate all views instantly with local test fixture data (no network or Netlify needed)">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <ellipse cx="12" cy="5" rx="9" ry="3"/>
+                <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+              </svg>
+              <span>Load Test Data</span>
+            </button>
             <button type="button" class="nav-item" data-nav="keys" id="nav-api-keys">
               <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
@@ -269,6 +277,9 @@
                   </button>
                   <button type="button" class="sample-pill sample-pill-accent" id="demoSampleHtml">
                     Instant Sample HTML
+                  </button>
+                  <button type="button" class="sample-pill sample-pill-offline" id="btnLoadTestData" title="Loads local mock telemetry directly from src/lib/test-data.ts without any API request">
+                    Load Test Data (Offline)
                   </button>
                 </div>
               </div>

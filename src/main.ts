@@ -15,6 +15,7 @@ import {
   type BingApiConfig,
 } from './lib/api-keys';
 import { testBingKey, fetchKeywordVolumeBatch } from './lib/bing-service';
+import { getTestAnalysisData } from './lib/test-data';
 
 interface ClientKeyword extends KeywordEntry {
   _inHeadings: number[];
@@ -665,8 +666,25 @@ function initStudio(): void {
     analyze();
   };
 
+  function loadTestData(): void {
+    const testData = getTestAnalysisData();
+    const urlInput = $<HTMLInputElement>('#url');
+    const statusText = $('#status-text');
+    if (urlInput) urlInput.value = testData.url;
+    if (htmlBox && htmlBox.style.display === 'flex') {
+      htmlBox.style.display = 'none';
+      if (toggleHtmlBtn) toggleHtmlBtn.textContent = 'Paste HTML instead';
+      if (inputModeBadge) inputModeBadge.textContent = 'URL Fetch';
+    }
+    showErr('');
+    load(testData, true);
+    if (statusText) statusText.textContent = 'Loaded local test data';
+  }
+
   $('#demoSampleHtml')?.addEventListener('click', runInstantSample);
   $('#emptySampleBtn')?.addEventListener('click', runInstantSample);
+  $('#btnLoadTestData')?.addEventListener('click', loadTestData);
+  $('#navLoadTestData')?.addEventListener('click', loadTestData);
 
   const form = $<HTMLFormElement>('#f');
   form?.addEventListener('submit', (e) => {
@@ -723,7 +741,7 @@ function initStudio(): void {
     }
   }
 
-  function load(d: AnalysisResult): void {
+  function load(d: AnalysisResult, skipAutoFetch = false): void {
     state.data = d;
     state.selected = null;
     const kwEntries: [string, ClientKeyword][] = d.keywords.map((k) => [
@@ -794,7 +812,7 @@ function initStudio(): void {
     }
 
     const bing = getBingConfig();
-    if (bing?.key && bing?.autoFetch !== false) {
+    if (!skipAutoFetch && bing?.key && bing?.autoFetch !== false) {
       setTimeout(() => {
         triggerFetchBingVolume(true);
       }, 300);
@@ -3888,13 +3906,16 @@ function initStudio(): void {
     rz = setTimeout(() => renderGraph(), 250);
   });
 
-  const qs = new URLSearchParams(window.location.search).get('url');
+  const params = new URLSearchParams(window.location.search);
+  const qs = params.get('url');
   if (qs) {
     const urlInput = $<HTMLInputElement>('#url');
     if (urlInput) {
       urlInput.value = qs;
       analyze();
     }
+  } else if (params.get('test') === '1' || params.get('demo') === 'test') {
+    loadTestData();
   }
 }
 
