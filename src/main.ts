@@ -149,12 +149,33 @@ function initStudio(): void {
     _graph: null,
   };
 
-  // ------------------------------------------------------------------ View Switcher, Collapsible Left Panel & Split Resizer
-  const viewButtons = $$<HTMLButtonElement>('.segment-btn[data-view]');
-  const btnCollapseSidebar = $<HTMLButtonElement>('#btn-collapse-sidebar');
-  const btnToggleSidebar = $<HTMLButtonElement>('#btn-toggle-sidebar');
-  const btnToggleSidebarLabel = $('#btn-toggle-sidebar-label');
-  const sidebarCollapsedRail = $<HTMLButtonElement>('#sidebar-collapsed-rail');
+  // ------------------------------------------------------------------ Unified Navigation & Fullscreen
+  type NavRoute =
+    | 'analyze'
+    | 'overview'
+    | 'graph'
+    | 'data'
+    | 'text'
+    | 'report'
+    | 'keys';
+
+  const NAV_TITLES: Record<NavRoute, string> = {
+    analyze: 'New Analysis',
+    overview: 'Overview',
+    graph: 'Knowledge Graph',
+    data: 'Keywords & Bing',
+    text: 'Text Outline',
+    report: 'Audit Report',
+    keys: 'Integrations',
+  };
+
+  const panelInputEl = $('#panel-input');
+  const panelOutputEl = $('#panel-output');
+  const pageApiKeys = $('#page-api-keys');
+  const topbarTitleEl = $('#topbar-title');
+  const btnMobileMenu = $<HTMLButtonElement>('#btn-mobile-menu');
+  const btnSidebarNewScan = $<HTMLButtonElement>('#btn-sidebar-new-scan');
+  const btnTopbarAnalyze = $<HTMLButtonElement>('#btn-topbar-analyze');
 
   const graphPanelEl = $('#p-graph');
   const graphFullscreenBtn = $<HTMLButtonElement>('#graphFullscreenBtn');
@@ -174,6 +195,89 @@ function initStudio(): void {
       requestAnimationFrame(() => renderGraph());
     }
   }
+
+  function setActiveNav(route: NavRoute): void {
+    let target: NavRoute = route;
+    if (
+      !state.data &&
+      target !== 'analyze' &&
+      target !== 'keys'
+    ) {
+      target = 'analyze';
+    }
+
+    if (target !== 'graph') setGraphFullscreen(false);
+
+    rootEl!.setAttribute('data-nav', target);
+    rootEl!.classList.remove('sidebar-open');
+    btnMobileMenu?.setAttribute('aria-expanded', 'false');
+
+    if (target === 'keys') {
+      rootEl!.setAttribute('data-active-page', 'keys');
+      pageApiKeys?.removeAttribute('hidden');
+      if (panelInputEl) panelInputEl.hidden = true;
+      if (panelOutputEl) panelOutputEl.hidden = true;
+      syncBingFormFromStorage();
+      if (window.location.hash !== '#api-keys') {
+        window.location.hash = 'api-keys';
+      }
+    } else {
+      rootEl!.removeAttribute('data-active-page');
+      pageApiKeys?.setAttribute('hidden', '');
+      if (window.location.hash === '#api-keys') {
+        history.replaceState(
+          null,
+          '',
+          window.location.pathname + window.location.search
+        );
+      }
+
+      if (target === 'analyze') {
+        if (panelInputEl) panelInputEl.hidden = false;
+        if (panelOutputEl) panelOutputEl.hidden = true;
+      } else {
+        if (panelInputEl) panelInputEl.hidden = true;
+        if (panelOutputEl) panelOutputEl.hidden = false;
+        $$('.view-panel').forEach((p) =>
+          p.classList.toggle('on', p.id === `p-${target}`)
+        );
+        if (target === 'graph' && state.data) {
+          requestAnimationFrame(() => renderGraph());
+        }
+      }
+    }
+
+    $$<HTMLButtonElement>('.nav-item[data-nav]').forEach((item) => {
+      const isActive = item.dataset.nav === target;
+      item.classList.toggle('is-active', isActive);
+      if (item.hasAttribute('data-tab')) {
+        item.setAttribute('aria-selected', String(isActive));
+      }
+    });
+
+    if (topbarTitleEl) {
+      topbarTitleEl.textContent = NAV_TITLES[target] || 'Overview';
+    }
+  }
+
+  btnMobileMenu?.addEventListener('click', () => {
+    const isOpen = rootEl!.classList.toggle('sidebar-open');
+    btnMobileMenu.setAttribute('aria-expanded', String(isOpen));
+  });
+
+  $$<HTMLElement>('[data-nav]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const nav = el.dataset.nav as NavRoute | undefined;
+      if (nav) setActiveNav(nav);
+    });
+  });
+
+  const openAnalyzeFocus = () => {
+    setActiveNav('analyze');
+    setTimeout(() => $<HTMLInputElement>('#url')?.focus(), 40);
+  };
+  btnSidebarNewScan?.addEventListener('click', openAnalyzeFocus);
+  btnTopbarAnalyze?.addEventListener('click', openAnalyzeFocus);
 
   graphFullscreenBtn?.addEventListener('click', () => {
     setGraphFullscreen(true, true);
@@ -198,8 +302,9 @@ function initStudio(): void {
   // ------------------------------------------------------------------ Dedicated API Keys Page Controller
   const btnApiKeys = $<HTMLButtonElement>('#btn-api-keys');
   const btnBackToStudio = $<HTMLButtonElement>('#btn-back-to-studio');
-  const pageApiKeys = $('#page-api-keys');
   const headerKeyDot = $('#header-key-dot');
+  const sidebarKeyDot = $('#sidebar-key-dot');
+  const headerKeyBadge = $('#header-key-badge');
 
   // Form elements inside Bing card
   const bingApiKeyInput = $<HTMLInputElement>('#bingApiKeyInput');
@@ -221,10 +326,15 @@ function initStudio(): void {
     const bing = getBingConfig();
     const hasKey = Boolean(bing?.key);
     headerKeyDot?.classList.toggle('dot-active', hasKey);
+    sidebarKeyDot?.classList.toggle('dot-active', hasKey);
+    if (headerKeyBadge) {
+      headerKeyBadge.textContent = hasKey ? 'Bing Active' : 'Setup';
+      headerKeyBadge.classList.toggle('is-connected', hasKey);
+    }
     headerKeyDot?.setAttribute(
       'title',
       hasKey
-        ? `Bing API key configured (${bing?.serviceType || 'azure'})`
+        ? `Bing API key configured (${bing?.serviceType || 'webmaster'})`
         : 'No API keys set'
     );
     const fetchBtn = $<HTMLButtonElement>('#btnFetchBingVol');
@@ -287,27 +397,14 @@ function initStudio(): void {
   }
 
   function openApiKeysPage(): void {
-    setGraphFullscreen(false);
-    rootEl!.setAttribute('data-active-page', 'keys');
-    pageApiKeys?.removeAttribute('hidden');
-    syncBingFormFromStorage();
-    if (window.location.hash !== '#api-keys') {
-      window.location.hash = 'api-keys';
-    }
+    setActiveNav('keys');
   }
 
   function closeApiKeysPage(): void {
-    rootEl!.removeAttribute('data-active-page');
-    pageApiKeys?.setAttribute('hidden', '');
     updateKeyIndicator();
-    if (window.location.hash === '#api-keys') {
-      history.replaceState(
-        null,
-        '',
-        window.location.pathname + window.location.search
-      );
-    }
+    setActiveNav(state.data ? 'overview' : 'analyze');
     if (state.data) {
+      renderSummary();
       renderTable();
       renderDetail(null);
     }
@@ -454,10 +551,20 @@ function initStudio(): void {
     }
   });
 
-  // Global delegation for opening API keys from table links or detail inspector
+  // Global delegation for opening API keys, view jumps, and single keyword Bing fetch
   rootEl?.addEventListener('click', (e) => {
+    const jumpTarget = (e.target as HTMLElement).closest<HTMLElement>(
+      '[data-jump-nav]'
+    );
+    if (jumpTarget) {
+      e.preventDefault();
+      const nav = jumpTarget.dataset.jumpNav as NavRoute | undefined;
+      if (nav) setActiveNav(nav);
+      return;
+    }
+
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action="open-keys"], .btn-table-key-link'
+      '[data-action="open-keys"], .btn-table-key-link:not(#btnDetailFetchThisKw)'
     );
     if (target) {
       e.preventDefault();
@@ -516,73 +623,6 @@ function initStudio(): void {
     openApiKeysPage();
   }
   updateKeyIndicator();
-
-  function setViewMode(v: string): void {
-    if (v === 'input') setGraphFullscreen(false);
-    rootEl!.setAttribute('data-view', v);
-    const isLeftOpen = v !== 'output';
-    viewButtons.forEach((b) => {
-      const active = b.dataset.view === v;
-      b.classList.toggle('active', active);
-      b.setAttribute('aria-pressed', String(active));
-    });
-    btnCollapseSidebar?.setAttribute('aria-expanded', String(isLeftOpen));
-    btnToggleSidebar?.setAttribute('aria-expanded', String(isLeftOpen));
-    sidebarCollapsedRail?.setAttribute('aria-expanded', String(isLeftOpen));
-    if (btnToggleSidebarLabel) {
-      btnToggleSidebarLabel.textContent = isLeftOpen
-        ? 'Hide Input'
-        : 'Open Input';
-    }
-    if (v !== 'input' && state.data) {
-      setTimeout(() => renderGraph(), 60);
-    }
-  }
-
-  viewButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      setViewMode(btn.dataset.view || 'split');
-    });
-  });
-
-  btnCollapseSidebar?.addEventListener('click', () => {
-    setViewMode('output');
-  });
-
-  sidebarCollapsedRail?.addEventListener('click', () => {
-    setViewMode('split');
-  });
-
-  btnToggleSidebar?.addEventListener('click', () => {
-    const cur = rootEl!.getAttribute('data-view') || 'split';
-    setViewMode(cur === 'output' ? 'split' : 'output');
-  });
-
-  const resizer = $('#split-resizer');
-  const workspace = $('#workspace');
-  const leftPanel = $('#panel-input');
-  if (resizer && workspace && leftPanel) {
-    let dragging = false;
-    resizer.addEventListener('pointerdown', (e: PointerEvent) => {
-      dragging = true;
-      resizer.classList.add('is-resizing');
-      resizer.setPointerCapture(e.pointerId);
-    });
-    resizer.addEventListener('pointermove', (e: PointerEvent) => {
-      if (!dragging) return;
-      const rect = workspace.getBoundingClientRect();
-      const pct = Math.min(62, Math.max(24, ((e.clientX - rect.left) / rect.width) * 100));
-      leftPanel.style.width = `${pct.toFixed(1)}%`;
-    });
-    const endDrag = () => {
-      if (!dragging) return;
-      dragging = false;
-      resizer.classList.remove('is-resizing');
-      if (state.data) renderGraph();
-    };
-    resizer.addEventListener('pointerup', endDrag);
-    resizer.addEventListener('pointercancel', endDrag);
-  }
 
   // ------------------------------------------------------------------ Fetch & Input Controls
   const toggleHtmlBtn = $<HTMLButtonElement>('#toggleHtml');
@@ -659,7 +699,7 @@ function initStudio(): void {
 
     showErr('');
     if (goBtn) goBtn.disabled = true;
-    if (loadingEl) loadingEl.style.display = ' inline-flex';
+    if (loadingEl) loadingEl.style.display = 'inline-flex';
     if (statusText) statusText.textContent = 'Fetching & analysing…';
 
     try {
@@ -674,6 +714,7 @@ function initStudio(): void {
       if (statusText) statusText.textContent = 'Analysis complete';
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
+      setActiveNav('analyze');
       showErr(msg);
       if (statusText) statusText.textContent = 'Error';
     } finally {
@@ -719,18 +760,22 @@ function initStudio(): void {
     state.cluster = 'all';
 
     // Update top studio header pills & footer
+    const headerActiveUrl = $('#header-active-url');
     const metricTopic = $('#metric-topic');
     const metricKeywords = $('#metric-keywords');
     const metricSections = $('#metric-sections');
     const outputFooter = $('#output-footer-meta');
     const secs = d.sections.filter((s) => s.level > 0);
+    if (headerActiveUrl) headerActiveUrl.hidden = false;
     if (metricTopic) {
       metricTopic.textContent = `Topic: ${d.main_topic?.keyword || '–'}`;
     }
     if (metricKeywords) {
+      metricKeywords.hidden = false;
       metricKeywords.textContent = `${d.keywords.length} keywords`;
     }
     if (metricSections) {
+      metricSections.hidden = false;
       metricSections.textContent = `${secs.length} sections`;
     }
     if (outputFooter) {
@@ -744,6 +789,10 @@ function initStudio(): void {
     renderText();
     renderReport();
 
+    if (rootEl?.getAttribute('data-active-page') !== 'keys') {
+      setActiveNav('overview');
+    }
+
     const bing = getBingConfig();
     if (bing?.key && bing?.autoFetch !== false) {
       setTimeout(() => {
@@ -752,7 +801,7 @@ function initStudio(): void {
     }
   }
 
-  // ------------------------------------------------------------------ Summary & Neon Gauge Helper
+  // ------------------------------------------------------------------ Overview Dashboard & Gauges
   function gaugeRingSvg(pct: number, centerText: string, gradId: string): string {
     const r = 21;
     const c = 2 * Math.PI * r;
@@ -761,15 +810,126 @@ function initStudio(): void {
     return `<svg class="gauge-svg" viewBox="0 0 54 54" aria-hidden="true">
       <defs>
         <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#00e5ff" />
-          <stop offset="52%" stop-color="#3b82f6" />
-          <stop offset="100%" stop-color="#ff2a85" />
+          <stop offset="0%" stop-color="#f59e0b" />
+          <stop offset="55%" stop-color="#38bdf8" />
+          <stop offset="100%" stop-color="#10b981" />
         </linearGradient>
       </defs>
       <circle class="gauge-track" cx="27" cy="27" r="${r}" />
       <circle class="gauge-fill" cx="27" cy="27" r="${r}" stroke="url(#${gradId})" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${offset}" />
       <text class="gauge-label" x="27" y="27">${esc(centerText)}</text>
     </svg>`;
+  }
+
+  function heroArcGaugeSvg(score: number): string {
+    const clamped = Math.max(0, Math.min(100, score));
+    const grade =
+      clamped >= 85 ? 'A' : clamped >= 70 ? 'B' : clamped >= 50 ? 'C' : 'D';
+    const arcColor =
+      clamped >= 75 ? '#10b981' : clamped >= 50 ? '#f59e0b' : '#ef4444';
+
+    const cx = 110;
+    const cy = 104;
+    const r = 80;
+    const totalTicks = 32;
+    const activeTicks = Math.round((clamped / 100) * totalTicks);
+    const ticks: string[] = [];
+    for (let i = 0; i <= totalTicks; i++) {
+      const ang = Math.PI - (i / totalTicks) * Math.PI;
+      const x1 = cx + Math.cos(ang) * (r - 5);
+      const y1 = cy - Math.sin(ang) * (r - 5);
+      const x2 = cx + Math.cos(ang) * (r + 5);
+      const y2 = cy - Math.sin(ang) * (r + 5);
+      const on = i <= activeTicks;
+      ticks.push(
+        `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${on ? arcColor : 'rgba(255,255,255,0.16)'}" stroke-width="2.6" stroke-linecap="round" opacity="${on ? '0.95' : '0.7'}" />`
+      );
+    }
+
+    const endAng = Math.PI - (clamped / 100) * Math.PI;
+    const sx = cx - r;
+    const sy = cy;
+    const ex = cx + Math.cos(endAng) * r;
+    const ey = cy - Math.sin(endAng) * r;
+    const arcPath = `M ${sx} ${sy} A ${r} ${r} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`;
+
+    return `<svg class="hero-arc-svg" viewBox="0 0 220 125" aria-hidden="true">
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round" />
+      ${ticks.join('')}
+      ${clamped > 0 ? `<path d="${arcPath}" fill="none" stroke="${arcColor}" stroke-width="6.5" stroke-linecap="round" />` : ''}
+      <text x="${cx}" y="${cy - 22}" text-anchor="middle" fill="${arcColor}" font-size="38" font-weight="700" font-family="var(--font-sans)">${grade}</text>
+      <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="500" font-family="var(--font-sans)">${clamped}<tspan fill="#94a3b8" font-size="11.5"> /100</tspan></text>
+    </svg>`;
+  }
+
+  function clusterDonutSvg(clusters: ClusterEntry[]): {
+    svg: string;
+    legend: string;
+  } {
+    const palette = ['#a3e635', '#f59e0b', '#818cf8', '#38bdf8', '#10b981'];
+    const meaningful = clusters.filter((c) => c.id !== 'c_other');
+    const top = meaningful.slice(0, 4);
+    const otherCount = meaningful
+      .slice(4)
+      .reduce((acc, c) => acc + c.keywords.length, 0) +
+      (clusters.find((c) => c.id === 'c_other')?.keywords.length || 0);
+
+    const items = top.map((c, idx) => ({
+      label: c.label,
+      count: c.keywords.length,
+      color: palette[idx % palette.length],
+    }));
+    if (otherCount > 0) {
+      items.push({
+        label: 'Other terms',
+        count: otherCount,
+        color: palette[4],
+      });
+    }
+
+    const total = Math.max(
+      1,
+      items.reduce((s, it) => s + it.count, 0)
+    );
+    const cx = 75;
+    const cy = 75;
+    const r = 56;
+    const circumference = 2 * Math.PI * r;
+    const gap = 7;
+    let offsetAcc = 0;
+
+    const segments = items
+      .map((it) => {
+        const arcLen = Math.max(
+          4,
+          (it.count / total) * circumference - gap
+        );
+        const dashArray = `${arcLen.toFixed(1)} ${(circumference - arcLen).toFixed(1)}`;
+        const dashOffset = (-offsetAcc).toFixed(1);
+        offsetAcc += (it.count / total) * circumference;
+        return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${it.color}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${dashArray}" stroke-dashoffset="${dashOffset}" transform="rotate(-90 ${cx} ${cy})" />`;
+      })
+      .join('');
+
+    const svg = `<svg class="cluster-donut-svg" viewBox="0 0 150 150" aria-hidden="true">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="10" />
+      ${segments}
+      <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="600">${meaningful.length}</text>
+      <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#64748b" font-size="10" letter-spacing="0.06em">CLUSTERS</text>
+    </svg>`;
+
+    const legend = items
+      .map(
+        (it) =>
+          `<div class="donut-pill">
+            <span class="donut-dot" style="background:${it.color}"></span>
+            <span class="donut-name" title="${esc(it.label)}">${esc(trunc(it.label, 20))}</span>
+            <span class="donut-count">${it.count}</span>
+          </div>`
+      )
+      .join('');
+
+    return { svg, legend };
   }
 
   function renderSummary(): void {
@@ -784,74 +944,242 @@ function initStudio(): void {
     const totalKw = Math.max(1, d.keywords.length);
     const pCount = tiers.get('Primary') || 0;
     const sCount = tiers.get('Secondary') || 0;
-    const supCount = tiers.get('Supporting') || 0;
-    const ltCount = tiers.get('Long-tail') || 0;
     const corePct = Math.round(((pCount + sCount) / totalKw) * 100);
 
     const secs = d.sections.filter((s) => s.level > 0);
     const avgAlign = secs.length
       ? Math.round(d3.mean(secs, (s) => s.alignment ?? 0) ?? 0)
       : 0;
+    const clusterCount = d.clusters.filter((c) => c.id !== 'c_other').length;
 
-    const mainKwVol = d.main_topic?.id ? state.kwById[d.main_topic.id]?.search_volume : null;
-    const mainVolBadge =
+    const mainKw = d.main_topic?.id ? state.kwById[d.main_topic.id] : d.keywords[0];
+    const mainKwVol = mainKw?.search_volume ?? null;
+    const bingCfg = getBingConfig();
+
+    const statusHeadline =
+      avgAlign >= 75
+        ? 'Heading Structure Is Healthy'
+        : avgAlign >= 50
+          ? 'Structure Needs Reinforcement'
+          : 'Heading Support Is At Risk';
+
+    const weakSecs = secs.filter((s) => (s.alignment ?? 100) < 45);
+    const actions: Array<{
+      title: string;
+      desc: string;
+      delta: string;
+      tone: 'good' | 'warn';
+    }> = [];
+
+    if (mainKw && !mainKw.in_title) {
+      actions.push({
+        title: `Add "${trunc(mainKw.keyword, 28)}" to Page Title`,
+        desc: 'Primary topic signal is missing from the <title> element.',
+        delta: '+12 pts',
+        tone: 'good',
+      });
+    }
+    if (mainKw && !mainKw.in_h1) {
+      actions.push({
+        title: `Align H1 with "${trunc(mainKw.keyword, 28)}"`,
+        desc: 'Ensure the main H1 explicitly targets the page primary entity.',
+        delta: '+10 pts',
+        tone: 'good',
+      });
+    }
+    if (mainKw && !mainKw.in_meta) {
+      actions.push({
+        title: 'Include Primary Topic in Meta Description',
+        desc: 'Reinforce snippet relevance with a concise summary containing your core entity.',
+        delta: '+5 pts',
+        tone: 'good',
+      });
+    }
+    weakSecs.slice(0, 3).forEach((s) => {
+      actions.push({
+        title: `Strengthen Weak Heading: "${trunc(s.heading, 34)}"`,
+        desc: `Current copy support is ${s.alignment ?? 0}/100 (${s.cumulative_word_count} words). Expand supporting terms beneath this heading.`,
+        delta: '+8 pts',
+        tone: 'warn',
+      });
+    });
+    d.issues.slice(0, 3).forEach((iss) => {
+      if (actions.length < 4) {
+        actions.push({
+          title: trunc(iss.message, 58),
+          desc: `Detected by structural audit (${iss.severity} priority).`,
+          delta: iss.severity === 'high' ? '+10 pts' : '+4 pts',
+          tone: iss.severity === 'high' ? 'warn' : 'good',
+        });
+      }
+    });
+    if (!actions.length) {
+      actions.push({
+        title: 'Strong Heading & Topical Coverage',
+        desc: 'All primary placements and section support thresholds look healthy.',
+        delta: 'Optimal',
+        tone: 'good',
+      });
+    }
+
+    const displayActions = actions.slice(0, 4);
+    const projectedGain = Math.min(28, displayActions.length * 7);
+    const projectedScore = Math.min(98, avgAlign + projectedGain);
+    const donut = clusterDonutSvg(d.clusters);
+
+    const domainLabel = (() => {
+      try {
+        return new URL(d.url).hostname + new URL(d.url).pathname;
+      } catch {
+        return d.url || 'Pasted HTML Document';
+      }
+    })();
+
+    const bingSummaryChip =
       mainKwVol != null
-        ? ` · <span class="tag-bing" title="Verified search volume from Bing API">Bing: ${fmt(mainKwVol)}</span>`
-        : '';
+        ? `<span class="font-mono"><b>${fmt(mainKwVol)}</b> impressions</span> <span class="tag-bing" title="Source: Microsoft Bing API">Bing</span>`
+        : bingCfg?.key
+          ? `<button type="button" class="btn-table-key-link" id="btnOverviewFetchBing">Fetch from Bing</button>`
+          : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect Bing API</button>`;
 
-    const summaryEl = $('#summary');
-    if (!summaryEl) return;
-    summaryEl.innerHTML = `
-      <div class="card"><div class="k">Main topic</div><div class="v topic">${esc(d.main_topic?.keyword || '–')}</div>
-        <div class="s" title="${esc(m.title)}">${esc(m.title || d.url)}${mainVolBadge}</div></div>
-      <div class="card card-gauge">
-        ${gaugeRingSvg(avgAlign, `${avgAlign}%`, 'g-align')}
-        <div class="gauge-info">
-          <div class="k">Heading support</div>
-          <div class="v">${avgAlign}<span style="font-size:12px;color:var(--text-tertiary)">/100</span></div>
-          <div class="s">heading ↔ copy alignment</div>
-        </div>
-      </div>
-      <div class="card card-gauge">
-        ${gaugeRingSvg(corePct, `${corePct}%`, 'g-core')}
-        <div class="gauge-info">
-          <div class="k">Keywords</div>
-          <div class="v">${d.keywords.length}</div>
-          <div class="s">${pCount} primary · ${sCount} secondary</div>
-        </div>
-      </div>
-      <div class="card"><div class="k">Topic clusters</div><div class="v">${d.clusters.filter((c) => c.id !== 'c_other').length}</div><div class="s">sub-topics detected</div>
-        <div class="card-meter" title="Tier breakdown: Primary / Secondary / Supporting / Long-tail">
-          <span style="width:${(pCount / totalKw) * 100}%;background:#00e5ff"></span>
-          <span style="width:${(sCount / totalKw) * 100}%;background:#3b82f6"></span>
-          <span style="width:${(supCount / totalKw) * 100}%;background:#ff2a85"></span>
-          <span style="width:${(ltCount / totalKw) * 100}%;background:#9333ea"></span>
-        </div>
-      </div>
-      <div class="card"><div class="k">Sections</div><div class="v">${secs.length}</div><div class="s">${
-        Object.entries(m.heading_counts)
-          .filter(([, v]) => v)
-          .map(([k, v]) => `${v} ${k.toUpperCase()}`)
-          .join(' · ') || 'no headings'
-      }</div></div>
-      <div class="card"><div class="k">Words</div><div class="v">${fmt(m.word_count)}</div><div class="s">main body copy</div></div>`;
+    const overviewEl = $('#overview-content');
+    if (overviewEl) {
+      overviewEl.innerHTML = `
+        <!-- Hero Banner -->
+        <section class="overview-hero">
+          <div class="hero-score-card">
+            <div class="hero-card-label">${statusHeadline}</div>
+            ${heroArcGaugeSvg(avgAlign)}
+          </div>
+          <div class="hero-stat-tiles">
+            <div class="hero-tile">
+              <div class="hero-tile-label">Keywords Found</div>
+              <div class="hero-tile-row">
+                <span class="hero-tile-num">${d.keywords.length}</span>
+                <span class="hero-delta delta-up">${corePct}% core</span>
+              </div>
+            </div>
+            <div class="hero-tile">
+              <div class="hero-tile-label">Topic Clusters</div>
+              <div class="hero-tile-row">
+                <span class="hero-tile-num">${clusterCount}</span>
+                <span class="hero-delta delta-info">${pCount} primary</span>
+              </div>
+            </div>
+            <div class="hero-tile">
+              <div class="hero-tile-label">Word Count</div>
+              <div class="hero-tile-row">
+                <span class="hero-tile-num">${fmt(m.word_count)}</span>
+                <span class="hero-delta delta-neutral">${secs.length} sections</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Two-Column Bento Grid -->
+        <section class="overview-bento">
+          <div class="bento-col-left">
+            <!-- Analysed Page Snapshot -->
+            <div class="bento-card">
+              <div class="bento-card-head">
+                <h3>Analysed Page</h3>
+                <button type="button" class="bento-view-all" data-jump-nav="data">View All</button>
+              </div>
+              <div class="snapshot-list">
+                <div class="snapshot-row">
+                  <div class="snapshot-meta">
+                    <div class="snapshot-title-line">
+                      <span class="status-dot-sm ${avgAlign >= 65 ? 'dot-good' : 'dot-amber'}"></span>
+                      <span class="snapshot-url" title="${esc(d.url)}">${esc(trunc(domainLabel, 48))}</span>
+                    </div>
+                    <div class="snapshot-sub">${esc(trunc(m.title || 'Untitled document', 52))}</div>
+                  </div>
+                  <div class="snapshot-gauge">
+                    ${gaugeRingSvg(corePct, `${corePct}%`, 'g-ov-core')}
+                    <div class="snapshot-gauge-text">
+                      <b>${corePct}%</b>
+                      <span>core focus</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="snapshot-row">
+                  <div class="snapshot-meta">
+                    <div class="snapshot-title-line">
+                      <span class="status-dot-sm dot-cyan"></span>
+                      <span class="snapshot-url">Main Topic: ${esc(d.main_topic?.keyword || '–')}</span>
+                    </div>
+                    <div class="snapshot-sub">${pCount} Primary · ${sCount} Secondary signals</div>
+                  </div>
+                  <div class="snapshot-bing-col">
+                    ${bingSummaryChip}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Topic Clusters Donut Card -->
+            <div class="bento-card">
+              <div class="bento-card-head">
+                <h3>Top Topic Clusters</h3>
+                <button type="button" class="bento-view-all" data-jump-nav="graph">View Graph</button>
+              </div>
+              <div class="donut-layout">
+                <div class="donut-chart-wrap">${donut.svg}</div>
+                <div class="donut-legend">${donut.legend}</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="bento-col-right">
+            <div class="bento-card bento-card-tall">
+              <div class="bento-card-head">
+                <h3>Next Best Actions</h3>
+                <button type="button" class="bento-view-all" data-jump-nav="report">View Report</button>
+              </div>
+
+              <div class="projected-box">
+                <div class="projected-title">Projected Heading Support</div>
+                <div class="projected-sub">If you resolve structural alignment issues below</div>
+                <div class="projected-bar-row">
+                  <span class="proj-score-now">${avgAlign}<span class="muted small"> /100</span></span>
+                  <div class="proj-track">
+                    <div class="proj-fill-now" style="width:${avgAlign}%"></div>
+                    <div class="proj-fill-gain" style="width:${Math.max(0, projectedScore - avgAlign)}%"></div>
+                    <span class="proj-pill">+${projectedGain} pts</span>
+                  </div>
+                  <span class="proj-score-target">${projectedScore}<span class="muted small"> /100</span></span>
+                </div>
+              </div>
+
+              <div class="action-list">
+                ${displayActions
+                  .map(
+                    (a, idx) => `
+                  <div class="action-row ${idx === 0 ? 'is-highlighted' : ''}">
+                    <span class="action-check ${a.tone === 'warn' ? 'is-warn' : ''}" aria-hidden="true">
+                      ${idx === 0 ? '✓' : ''}
+                    </span>
+                    <div class="action-body">
+                      <div class="action-title">${esc(a.title)}</div>
+                      <div class="action-desc">${esc(a.desc)}</div>
+                    </div>
+                    <span class="action-delta ${a.tone === 'warn' ? 'is-warn' : ''}">${esc(a.delta)}</span>
+                  </div>`
+                  )
+                  .join('')}
+              </div>
+            </div>
+          </div>
+        </section>
+      `;
+
+      $('#btnOverviewFetchBing')?.addEventListener('click', () => {
+        triggerFetchBingVolume(false);
+      });
+    }
   }
 
-  // ------------------------------------------------------------------ Tabs & Graph Toolbar
-  $$<HTMLButtonElement>('.tab').forEach((t) => {
-    t.addEventListener('click', () => {
-      $$<HTMLButtonElement>('.tab').forEach((x) => {
-        const isOn = x === t;
-        x.classList.toggle('on', isOn);
-        x.setAttribute('aria-selected', String(isOn));
-      });
-      $$('.view-panel').forEach((p) =>
-        p.classList.toggle('on', p.id === 'p-' + t.dataset.tab)
-      );
-      if (t.dataset.tab === 'graph') renderGraph();
-      else setGraphFullscreen(false);
-    });
-  });
+  // ------------------------------------------------------------------ Graph Toolbar & Controls
 
   function bindSeg(id: string, key: 'mode' | 'layout'): void {
     $$<HTMLButtonElement>(`#${id} button`).forEach((b) => {

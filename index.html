@@ -44,13 +44,13 @@
   </script>
 </head>
 <body>
-  <div class="app-container" id="page-structure-studio" data-view="split">
-    <!-- Top Studio Header -->
-    <header class="app-header">
-      <div class="header-left">
-        <div class="title-group">
-          <h1 class="app-title">
-            <svg class="icon text-emerald" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+  <div class="app-shell" id="page-structure-studio" data-nav="analyze">
+    <!-- Left Navigation Sidebar -->
+    <aside class="app-sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <button type="button" class="brand-trigger" data-nav="overview" title="Go to Overview">
+          <span class="brand-logo" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="3"/>
               <circle cx="4" cy="6" r="2"/>
               <circle cx="20" cy="6" r="2"/>
@@ -58,242 +58,260 @@
               <circle cx="19" cy="19" r="2"/>
               <path d="M6 7l4 3.5M18 7l-4 3.5M6.5 17.5l3.5-3M17.5 17.5l-3.5-3"/>
             </svg>
-            Semantic Page Structure
-          </h1>
-          <span class="app-subtitle" id="header-meta">Topical Authority, Heading Hierarchy &amp; Keyword Relevance Studio</span>
-        </div>
-
-        <div class="header-divider" aria-hidden="true"></div>
-
-        <!-- Quick Metrics -->
-        <div class="header-metrics" id="header-metrics">
-          <span class="header-pill" id="metric-topic">Topic: &ndash;</span>
-          <span aria-hidden="true">&middot;</span>
-          <span class="header-pill" id="metric-keywords">0 keywords</span>
-          <span aria-hidden="true">&middot;</span>
-          <span class="header-pill" id="metric-sections">0 sections</span>
-        </div>
-      </div>
-
-      <!-- View Switcher -->
-      <div class="header-center">
-        <div role="group" aria-label="View mode" class="segmented-control">
-          <button type="button" class="segment-btn active" data-view="split" id="view-split-btn" aria-pressed="true">Split View</button>
-          <button type="button" class="segment-btn" data-view="input" id="view-input-btn" aria-pressed="false">Input &amp; Summary</button>
-          <button type="button" class="segment-btn" data-view="output" id="view-output-btn" aria-pressed="false">Results</button>
-        </div>
-      </div>
-
-      <!-- Header Right -->
-      <div class="header-right">
-        <button type="button" class="btn btn-sm btn-api-keys" id="btn-api-keys" aria-label="API Keys & Integrations" title="Manage API Keys (Bing, etc.)">
-          <svg class="icon-sm text-emerald" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
-          </svg>
-          <span class="btn-text-wide">API Keys</span>
-          <span class="key-status-dot" id="header-key-dot" title="No keys configured"></span>
-        </button>
-        <button type="button" class="btn btn-sm" id="btn-about" aria-label="About Semantic Page Structure" aria-haspopup="dialog" title="About Semantic Page Structure">
-          <svg class="icon-sm text-emerald" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
-          </svg>
-          <span class="btn-text-wide">About</span>
-        </button>
-      </div>
-    </header>
-
-    <!-- Main Studio Workspace (Split View) -->
-    <main class="workspace" id="workspace">
-      <!-- COLLAPSED LEFT PANEL RAIL (shown when left panel is closed) -->
-      <button
-        type="button"
-        class="sidebar-collapsed-rail"
-        id="sidebar-collapsed-rail"
-        aria-controls="panel-input"
-        aria-expanded="false"
-        title="Open Target Page &amp; Overview panel"
-      >
-        <svg class="icon-sm text-emerald" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="13 9 16 12 13 15"/>
-        </svg>
-        <span class="sidebar-rail-label">Target Page &amp; Input</span>
-      </button>
-
-      <!-- LEFT PANEL: URL / HTML INPUT & PAGE SUMMARY -->
-      <section class="panel panel-input" id="panel-input" aria-labelledby="panel-input-title">
-        <div class="panel-header">
-          <div class="panel-title-wrap">
-            <h2 class="panel-title" id="panel-input-title">Target Page &amp; Overview</h2>
-            <span class="panel-meta" id="input-mode-badge">URL Fetch</span>
-          </div>
-          <div class="panel-actions">
-            <button type="button" class="btn btn-xs" id="toggleHtml" title="Paste rendered HTML if the target site blocks scrapers or uses client-side JS">
-              Paste HTML instead
-            </button>
-            <button
-              type="button"
-              class="btn btn-xs btn-sidebar-toggle"
-              id="btn-collapse-sidebar"
-              aria-controls="panel-input"
-              aria-expanded="true"
-              title="Close left panel to expand data view"
-            >
-              <svg class="icon-sm" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="15 9 12 12 15 15"/>
-              </svg>
-              <span>Hide</span>
-            </button>
-          </div>
-        </div>
-
-        <div class="panel-body">
-          <!-- Search / Analyse Form -->
-          <form class="search-form" id="f">
-            <div class="form-group">
-              <label for="url" class="form-label">Page URL to Analyse</label>
-              <input
-                id="url"
-                type="text"
-                class="text-input mono"
-                placeholder="https://example.com/page-to-analyse"
-                autocomplete="off"
-                spellcheck="false"
-              />
-            </div>
-
-            <div class="html-box" id="htmlBox">
-              <label for="html" class="form-label">Rendered HTML Source <span class="muted">(optional override)</span></label>
-              <p class="form-hint">
-                For pages that block scrapers or render with JavaScript: open the page, copy its rendered HTML (DevTools &rarr; Elements &rarr; right-click <code>&lt;html&gt;</code> &rarr; Copy outerHTML) and paste it here. Keep the URL above filled in so the slug is scored too.
-              </p>
-              <textarea id="html" class="textarea-input mono" placeholder="<html>…</html>"></textarea>
-            </div>
-
-            <button type="submit" class="btn-primary-action" id="go">
-              <svg class="icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6 7l4 3.5M18 7l-4 3.5M6.5 17.5l3.5-3M17.5 17.5l-3.5-3"/>
-              </svg>
-              <span>Analyse Page Structure</span>
-            </button>
-          </form>
-
-          <!-- Loading indicator -->
-          <div class="loading-row" id="loading">
-            <span class="spin" aria-hidden="true"></span>
-            <span>Fetching &amp; analysing page structure&hellip;</span>
-          </div>
-
-          <!-- Error Banner -->
-          <div class="banner" id="err" role="alert"></div>
-
-          <!-- Quick Demo / Sample Triggers -->
-          <div class="samples-box">
-            <span class="form-label">Quick Samples</span>
-            <div class="chips-demo">
-              <button type="button" class="btn btn-xs demo" data-url="https://en.wikipedia.org/wiki/Search_engine_optimization">
-                Wikipedia: SEO
-              </button>
-              <button type="button" class="btn btn-xs demo" data-url="https://en.wikipedia.org/wiki/Coffee">
-                Wikipedia: Coffee
-              </button>
-              <button type="button" class="btn btn-xs demo" data-url="https://ahrefs.com/blog/keyword-research/">
-                Ahrefs: Keyword Research
-              </button>
-              <button type="button" class="btn btn-xs" id="demoSampleHtml">
-                Sample HTML (Instant)
-              </button>
-            </div>
-          </div>
-
-          <!-- Summary Metrics Grid (populated after analysis) -->
-          <div id="summaryWrap" hidden>
-            <div class="section-divider-label">Page Signal Summary</div>
-            <div class="summary" id="summary"></div>
-          </div>
-
-          <!-- How Scoring Works Quick Reference Card -->
-          <div class="info-card">
-            <div class="info-card-title">On-Page Relevance Model (0&ndash;100)</div>
-            <p class="info-card-text">
-              Extracts 1&ndash;4 word n-grams, merges singular/plural stems and scores each phrase across placement zones (<strong>Title</strong> 10, <strong>H1</strong> 8, <strong>URL</strong> 6, <strong>H2</strong> 5, <strong>Meta</strong> 5, <strong>H3</strong> 3, <strong>H4&ndash;H6</strong> 2, <strong>Alt/Bold</strong> 1.5, <strong>Anchor</strong> 1), body frequency (<code>count<sup>0.7</sup></code>), opening-copy presence and section spread.
-            </p>
-          </div>
-        </div>
-
-        <footer class="panel-footer">
-          <span class="status-badge">
-            <span class="status-badge-dot" aria-hidden="true"></span>
-            <span id="status-text">Ready</span>
           </span>
-          <span class="footer-privacy">On-page semantic &amp; structural analysis</span>
-        </footer>
-      </section>
-
-      <!-- DRAGGABLE SPLIT RESIZER -->
-      <div class="split-resizer" id="split-resizer" role="separator" aria-orientation="vertical" aria-label="Resize panels" tabindex="0">
-        <div class="split-resizer-line"></div>
-        <div class="split-resizer-handle"></div>
+          <span class="brand-name">PageStructure</span>
+        </button>
       </div>
 
-      <!-- RIGHT PANEL: KNOWLEDGE GRAPH, DATA TABLE, TEXT OUTLINE & REPORT -->
-      <section class="panel panel-output" id="panel-output" aria-labelledby="panel-output-title">
-        <div class="panel-header">
-          <div class="panel-title-wrap">
-            <button
-              type="button"
-              class="btn btn-xs btn-sidebar-toggle"
-              id="btn-toggle-sidebar"
-              aria-controls="panel-input"
-              aria-expanded="true"
-              title="Toggle left input panel"
-            >
-              <svg class="icon-sm text-emerald" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>
+      <div class="sidebar-scroll">
+        <div class="nav-group">
+          <div class="nav-group-label">WORKSPACE</div>
+          <nav class="nav-list" role="tablist" aria-label="Analysis views">
+            <button type="button" class="nav-item" data-nav="overview" data-tab="overview">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
               </svg>
-              <span id="btn-toggle-sidebar-label">Hide Input</span>
+              <span>Overview</span>
             </button>
-            <h2 class="panel-title" id="panel-output-title">Structure &amp; Topical Output</h2>
-            <nav class="tabs" role="tablist" aria-label="Output views">
-              <button type="button" class="tab on" role="tab" aria-selected="true" data-tab="graph">Knowledge graph</button>
-              <button type="button" class="tab" role="tab" aria-selected="false" data-tab="data">Data</button>
-              <button type="button" class="tab" role="tab" aria-selected="false" data-tab="text">Text</button>
-              <button type="button" class="tab" role="tab" aria-selected="false" data-tab="report">Report</button>
-            </nav>
+            <button type="button" class="nav-item" data-nav="graph" data-tab="graph">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="2.5"/>
+                <circle cx="5" cy="6" r="2"/>
+                <circle cx="19" cy="6" r="2"/>
+                <circle cx="6" cy="18" r="2"/>
+                <circle cx="18" cy="18" r="2"/>
+                <path d="M6.6 7.5L10 10.5M17.4 7.5L14 10.5M7.5 16.5L10.3 13.7M16.5 16.5L13.7 13.7"/>
+              </svg>
+              <span>Knowledge Graph</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="data" data-tab="data">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"/>
+                <line x1="8" y1="12" x2="21" y2="12"/>
+                <line x1="8" y1="18" x2="21" y2="18"/>
+                <circle cx="4" cy="6" r="1"/>
+                <circle cx="4" cy="12" r="1"/>
+                <circle cx="4" cy="18" r="1"/>
+              </svg>
+              <span>Keywords &amp; Bing</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="text" data-tab="text">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h14"/>
+              </svg>
+              <span>Text Outline</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="report" data-tab="report">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="13" y2="17"/>
+              </svg>
+              <span>Audit Report</span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">MANAGE</div>
+          <nav class="nav-list">
+            <button type="button" class="nav-item is-active" data-nav="analyze" id="nav-analyze">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <span>New Analysis</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="keys" id="nav-api-keys">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+              </svg>
+              <span>Integrations</span>
+              <span class="key-status-dot" id="sidebar-key-dot"></span>
+            </button>
+            <button type="button" class="nav-item" id="btn-about">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/>
+                <line x1="12" y1="16" x2="12" y2="12"/>
+                <line x1="12" y1="8" x2="12.01" y2="8"/>
+              </svg>
+              <span>Methodology</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Bottom Cobalt Action Card -->
+      <div class="sidebar-cta-wrap">
+        <div class="sidebar-cta-card">
+          <div class="cta-card-title">Analyse New Page</div>
+          <div class="cta-card-sub">Map headings, clusters &amp; Bing demand.</div>
+          <button type="button" class="cta-card-btn" id="btn-sidebar-new-scan">
+            <span>Run Scan</span>
+            <span class="cta-btn-arrow" aria-hidden="true">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                <line x1="7" y1="17" x2="17" y2="7"/>
+                <polyline points="7 7 17 7 17 17"/>
+              </svg>
+            </span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Right Shell -->
+    <div class="app-main-wrap">
+      <!-- Minimal Top Bar -->
+      <header class="app-header">
+        <div class="header-left">
+          <button type="button" class="btn-mobile-menu" id="btn-mobile-menu" aria-label="Toggle navigation" aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+            </svg>
+          </button>
+          <div class="topbar-breadcrumb" id="topbar-breadcrumb">
+            <span class="crumb-slash">/</span>
+            <span class="crumb-title" id="topbar-title">New Analysis</span>
+          </div>
+          <div class="header-active-url" id="header-active-url" hidden>
+            <span class="domain-dot" aria-hidden="true"></span>
+            <span id="metric-topic">Topic: &ndash;</span>
           </div>
         </div>
 
-        <div class="output-body">
-          <!-- Empty State -->
-          <section class="empty" id="empty">
-            <div class="empty-icon" aria-hidden="true">
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
-                <circle cx="12" cy="12" r="3"/><circle cx="4" cy="6" r="2"/><circle cx="20" cy="6" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M6 7l4 3.5M18 7l-4 3.5M6.5 17.5l3.5-3M17.5 17.5l-3.5-3"/>
-              </svg>
-            </div>
-            <h2>Map a page&rsquo;s topical authority</h2>
-            <p>
-              Enter a URL on the left (or paste rendered HTML). The page is scraped, its heading hierarchy rebuilt and every keyword and key phrase scored for how strongly the page signals it to search engines.
-            </p>
-            <p>
-              You&rsquo;ll get an interactive knowledge graph, a downloadable keyword and section table, a plain-text topical outline and a section-by-section alignment report.
-            </p>
-            <div class="chips-demo empty-chips">
-              <button type="button" class="btn btn-sm demo" data-url="https://en.wikipedia.org/wiki/Search_engine_optimization">
-                Try: Wikipedia, SEO
-              </button>
-              <button type="button" class="btn btn-sm demo" data-url="https://ahrefs.com/blog/keyword-research/">
-                Try: Ahrefs, keyword research
-              </button>
-              <button type="button" class="btn btn-sm" id="emptySampleBtn">
-                Try: Instant HTML Sample
-              </button>
-            </div>
-          </section>
+        <div class="header-right">
+          <span class="header-meta-chip" id="metric-keywords" hidden>0 keywords</span>
+          <span class="header-meta-chip" id="metric-sections" hidden>0 sections</span>
+          <button type="button" class="topbar-key-pill" id="btn-api-keys" aria-label="API Keys & Integrations" title="Manage API Keys (Bing Webmaster Tools)">
+            <span class="key-status-dot" id="header-key-dot" title="No keys configured"></span>
+            <span>API Keys</span>
+            <span class="pill-badge" id="header-key-badge">Setup</span>
+          </button>
+          <button type="button" class="topbar-action-btn" id="btn-topbar-analyze">
+            <span>New Scan</span>
+          </button>
+        </div>
+      </header>
 
-          <!-- Results Container -->
+      <!-- Workspace Canvas -->
+      <main class="workspace" id="workspace">
+        <!-- ANALYSE PAGE VIEW (Clean Focused Centered Input) -->
+        <section class="panel-analyze" id="panel-input" aria-labelledby="panel-input-title">
+          <div class="analyze-container">
+            <div class="analyze-hero-copy">
+              <div class="analyze-kicker">Semantic SEO &amp; Structure Analyser</div>
+              <h1 class="analyze-heading" id="panel-input-title">Evaluate topical authority &amp; heading depth</h1>
+              <p class="analyze-subtitle">
+                Enter any live page URL or paste rendered HTML to reconstruct heading hierarchy, score topical entities and correlate with Microsoft Bing search demand.
+              </p>
+            </div>
+
+            <div class="analyze-card">
+              <div class="analyze-card-top">
+                <span class="panel-meta" id="input-mode-badge">URL Fetch</span>
+                <button type="button" class="btn-link-subtle" id="toggleHtml" title="Paste rendered HTML if the target site blocks scrapers or uses client-side JS">
+                  Paste HTML instead
+                </button>
+              </div>
+
+              <form class="search-form" id="f">
+                <div class="input-row-main">
+                  <div class="input-field-wrap">
+                    <label for="url" class="sr-only">Page URL to Analyse</label>
+                    <input
+                      id="url"
+                      type="text"
+                      class="text-input analyze-url-input mono"
+                      placeholder="https://example.com/guide-to-analyse"
+                      autocomplete="off"
+                      spellcheck="false"
+                    />
+                  </div>
+                  <button type="submit" class="btn-primary-action" id="go">
+                    <span>Analyse Page</span>
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                      <line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/>
+                    </svg>
+                  </button>
+                </div>
+
+                <div class="html-box" id="htmlBox">
+                  <label for="html" class="form-label">Rendered HTML Source <span class="muted">(optional override)</span></label>
+                  <p class="form-hint">
+                    For JS-rendered apps or scraper-protected pages, copy <code>outerHTML</code> from DevTools Elements and paste below. Keep the URL above filled in so the slug is scored.
+                  </p>
+                  <textarea id="html" class="textarea-input mono" placeholder="<html>…</html>"></textarea>
+                </div>
+              </form>
+
+              <div class="loading-row" id="loading">
+                <span class="spin" aria-hidden="true"></span>
+                <span>Fetching URL, extracting DOM hierarchy &amp; scoring entities&hellip;</span>
+              </div>
+
+              <div class="banner" id="err" role="alert"></div>
+
+              <div class="samples-bar">
+                <span class="samples-label">Try an example:</span>
+                <div class="chips-demo">
+                  <button type="button" class="sample-pill demo" data-url="https://en.wikipedia.org/wiki/Search_engine_optimization">
+                    Wikipedia: SEO
+                  </button>
+                  <button type="button" class="sample-pill demo" data-url="https://en.wikipedia.org/wiki/Coffee">
+                    Wikipedia: Coffee
+                  </button>
+                  <button type="button" class="sample-pill demo" data-url="https://ahrefs.com/blog/keyword-research/">
+                    Ahrefs: Keyword Research
+                  </button>
+                  <button type="button" class="sample-pill sample-pill-accent" id="demoSampleHtml">
+                    Instant Sample HTML
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="analyze-pillars">
+              <div class="pillar-item">
+                <div class="pillar-title">Multi-Zone Scoring</div>
+                <div class="pillar-desc">Weights Title, H1&ndash;H6, URL slug, meta tags, bold emphasis and alt attributes.</div>
+              </div>
+              <div class="pillar-item">
+                <div class="pillar-title">Heading Alignment</div>
+                <div class="pillar-desc">Detects headings with thin or unfulfilled body copy support.</div>
+              </div>
+              <div class="pillar-item">
+                <div class="pillar-title">Bing Webmaster Data</div>
+                <div class="pillar-desc">Auto-correlates keywords with real search impressions using your local API key.</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RESULTS WORKSPACE -->
+        <section class="panel-results" id="panel-output" hidden>
+          <!-- Empty state fallback -->
+          <div class="empty" id="empty" hidden>
+            <h2>Map a page&rsquo;s topical authority</h2>
+            <p>Start a scan to view the semantic dashboard, 3D knowledge graph and keyword matrix.</p>
+            <button type="button" class="btn btn-sm" id="emptySampleBtn">Load Instant HTML Sample</button>
+          </div>
+
           <div id="results" hidden>
-            <!-- TAB 1: KNOWLEDGE GRAPH -->
-            <section class="view-panel on" id="p-graph">
+            <!-- VIEW 1: OVERVIEW BENTO DASHBOARD -->
+            <section class="view-panel" id="p-overview">
+              <div id="overview-content" class="overview-grid-wrap">
+                <!-- Populated dynamically by renderSummary() -->
+              </div>
+              <!-- Legacy wrapper reference preserved for compatibility -->
+              <div id="summaryWrap" hidden><div id="summary"></div></div>
+            </section>
+
+            <!-- VIEW 2: KNOWLEDGE GRAPH -->
+            <section class="view-panel" id="p-graph">
               <div class="toolbar">
                 <div class="seg" id="modeSeg" role="group" aria-label="Graph mode">
                   <button type="button" data-v="clusters" class="on">Topic clusters</button>
@@ -310,7 +328,7 @@
                 </label>
                 <label class="toolbar-control">
                   <input type="checkbox" id="cooc" />
-                  <span>Co-occurrence links</span>
+                  <span>Co-occurrence</span>
                 </label>
                 <label class="toolbar-control">
                   <input type="checkbox" id="allLabels" />
@@ -358,7 +376,7 @@
               </div>
             </section>
 
-            <!-- TAB 2: DATA TABLE -->
+            <!-- VIEW 3: DATA TABLE -->
             <section class="view-panel" id="p-data">
               <div class="toolbar">
                 <input id="filter" type="search" class="text-input filter-input" placeholder="Filter keywords…" />
@@ -381,8 +399,8 @@
                   <span>Fetch Bing Volume</span>
                 </button>
                 <span class="bing-vol-status-pill" id="bingVolStatus" hidden></span>
-                <button type="button" class="btn btn-xs" id="csvKw">Download keywords CSV</button>
-                <button type="button" class="btn btn-xs" id="csvSec">Download sections CSV</button>
+                <button type="button" class="btn btn-xs" id="csvKw">Keywords CSV</button>
+                <button type="button" class="btn btn-xs" id="csvSec">Sections CSV</button>
               </div>
               <div class="tablewrap">
                 <table id="tbl"></table>
@@ -393,7 +411,7 @@
               </div>
             </section>
 
-            <!-- TAB 3: PLAIN-TEXT OUTLINE -->
+            <!-- VIEW 4: PLAIN-TEXT OUTLINE -->
             <section class="view-panel" id="p-text">
               <div class="toolbar">
                 <span class="muted small">Plain-text topical outline. Paste it into a content brief, specification or ticket.</span>
@@ -404,7 +422,7 @@
               <pre id="textOut"></pre>
             </section>
 
-            <!-- TAB 4: WRITTEN REPORT -->
+            <!-- VIEW 5: WRITTEN REPORT -->
             <section class="view-panel" id="p-report">
               <div class="toolbar rep-actions">
                 <span class="muted small">Written structural &amp; semantic alignment report with section-by-section diagnostics.</span>
@@ -415,280 +433,270 @@
               <article class="report" id="reportOut"></article>
             </section>
           </div>
-        </div>
+        </section>
 
-        <footer class="panel-footer">
-          <span class="footer-sources" id="output-footer-meta">Awaiting page analysis</span>
-          <span class="footer-privacy">Exports: SVG &middot; CSV &middot; TXT &middot; Markdown &middot; PDF</span>
-        </footer>
-      </section>
-    </main>
+        <!-- VIEW 6: INTEGRATIONS / API KEYS PAGE -->
+        <section class="page-api-keys" id="page-api-keys" hidden>
+          <div class="api-keys-container">
+            <div class="api-keys-topbar">
+              <button type="button" class="btn btn-sm" id="btn-back-to-studio">
+                <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+                </svg>
+                <span>Back to Overview</span>
+              </button>
+              <span class="badge-privacy-pill">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <span>Stored 100% in Browser (LocalStorage)</span>
+              </span>
+            </div>
 
-    <!-- Dedicated API Keys & Integrations Page -->
-    <main class="page-api-keys" id="page-api-keys" hidden>
-      <div class="api-keys-container">
-        <!-- Top breadcrumb / navigation bar -->
-        <div class="api-keys-topbar">
-          <button type="button" class="btn btn-sm" id="btn-back-to-studio">
-            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
-            </svg>
-            <span>Back to Studio</span>
-          </button>
-          <div class="api-keys-breadcrumbs">
-            <span class="muted">Studio</span>
-            <span class="sep">/</span>
-            <span class="active">API Keys &amp; Integrations</span>
+            <header class="api-keys-hero">
+              <div class="api-keys-hero-badge">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+                </svg>
+                <span>Frontend Key Management</span>
+              </div>
+              <h1 class="api-keys-title">API Keys &amp; External Integrations</h1>
+              <p class="api-keys-lead">
+                Connect live search engine APIs to enrich on-page topical scores with real keyword search volume and index demand. Credentials remain strictly isolated in your browser and are never stored on any server.
+              </p>
+            </header>
+
+            <div class="api-keys-notice">
+              <div class="notice-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                </svg>
+              </div>
+              <div class="notice-body">
+                <strong>Zero Secrets in Code or Cloud:</strong>
+                All keys remain private in your browser's local storage so every user can authenticate with their own credentials without exposing shared secrets.
+              </div>
+            </div>
+
+            <div class="api-keys-grid">
+              <!-- MICROSOFT BING API -->
+              <article class="api-card api-card-active" id="card-bing-api">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon bing-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">Microsoft Bing Search API</h2>
+                      <span class="api-provider-capability">Real Search Volume &amp; Impressions</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status" id="bingCardStatus">
+                    <span class="status-dot dot-inactive"></span>
+                    <span class="status-label">Not configured</span>
+                  </div>
+                </div>
+
+                <p class="api-card-desc">
+                  Fetches live search volume and organic query impressions directly from Microsoft Bing for keywords detected on analysed pages.
+                </p>
+
+                <form class="api-card-form" id="formBingKey" onsubmit="return false;">
+                  <div class="form-group">
+                    <label for="bingApiKeyInput" class="form-label">
+                      <span>Bing API Key (Webmaster API Key or Azure Subscription Key)</span>
+                      <a href="https://www.bing.com/webmasters/api" target="_blank" rel="noopener noreferrer" class="link-external">Get Bing Key &nearr;</a>
+                    </label>
+                    <div class="input-with-tools">
+                      <input
+                        type="password"
+                        id="bingApiKeyInput"
+                        class="text-input font-mono"
+                        placeholder="Enter your 32-character Bing API key…"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                      <button type="button" class="btn-input-icon" id="btnToggleBingKeyVis" title="Show / hide key">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" id="eyeIconBing">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="btn-input-icon" id="btnClearBingKeyInput" title="Clear input">
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="bingServiceType" class="form-label">Service / Endpoint Flavour</label>
+                      <select id="bingServiceType" class="select-input">
+                        <option value="webmaster" selected>Bing Webmaster Tools Keyword API (Recommended)</option>
+                        <option value="azure">Azure Bing Web Search API v7</option>
+                        <option value="custom">Custom Endpoint</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="bingMarket" class="form-label">Market / Country Targeting</label>
+                      <select id="bingMarket" class="select-input">
+                        <option value="en-US" selected>en-US (United States)</option>
+                        <option value="en-GB">en-GB (United Kingdom)</option>
+                        <option value="en-CA">en-CA (Canada)</option>
+                        <option value="en-AU">en-AU (Australia)</option>
+                        <option value="de-DE">de-DE (Germany)</option>
+                        <option value="fr-FR">fr-FR (France)</option>
+                        <option value="es-ES">es-ES (Spain)</option>
+                        <option value="ja-JP">ja-JP (Japan)</option>
+                        <option value="global">All / Global</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-group" id="bingCustomEndpointGroup" hidden>
+                    <label for="bingCustomEndpointInput" class="form-label">Custom Endpoint URL</label>
+                    <input
+                      type="url"
+                      id="bingCustomEndpointInput"
+                      class="text-input font-mono"
+                      placeholder="https://your-endpoint/api"
+                    />
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="bingAutoFetchCheck" checked />
+                      <span>Automatically fetch Bing search volume during page analysis</span>
+                    </label>
+                  </div>
+
+                  <div class="api-card-citation-notice">
+                    <span class="tag-bing">Citation Guarantee</span>
+                    <span>All search volume figures are accurately marked as <b>Source: Microsoft Bing API</b> across all tables, summaries and reports.</span>
+                  </div>
+
+                  <div class="api-card-actions">
+                    <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveBingKey">
+                      Save Bing Key
+                    </button>
+                    <button type="button" class="btn btn-sm" id="btnTestBingKey">
+                      Test Connection
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveBingKey">
+                      Remove Key
+                    </button>
+                  </div>
+
+                  <div class="api-test-feedback" id="bingTestFeedback" hidden></div>
+                </form>
+              </article>
+
+              <!-- OPENAI -->
+              <article class="api-card api-card-disabled">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon openai-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">OpenAI API</h2>
+                      <span class="api-provider-capability">Semantic Intent &amp; Content Gap Analysis</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status">
+                    <span class="status-badge badge-upcoming">Coming soon</span>
+                  </div>
+                </div>
+                <p class="api-card-desc">
+                  Embeddings-driven search intent classification, automatic cluster labelling and automated content brief generation.
+                </p>
+                <div class="form-group disabled-group">
+                  <label class="form-label">OpenAI API Key (sk-…)</label>
+                  <input type="password" class="text-input font-mono" placeholder="sk-proj-… (Coming in next release)" disabled />
+                </div>
+              </article>
+
+              <!-- GOOGLE SEARCH CONSOLE -->
+              <article class="api-card api-card-disabled">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon google-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">Google Search Console API</h2>
+                      <span class="api-provider-capability">Verified Clicks, Impressions &amp; Positions</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status">
+                    <span class="status-badge badge-upcoming">Coming soon</span>
+                  </div>
+                </div>
+                <p class="api-card-desc">
+                  Correlates on-page heading depth directly with Google Search Console clicks, impressions and query CTR.
+                </p>
+                <div class="form-group disabled-group">
+                  <label class="form-label">Google OAuth / Service Account</label>
+                  <input type="text" class="text-input font-mono" placeholder="Coming soon" disabled />
+                </div>
+              </article>
+
+              <!-- DATAFORSEO -->
+              <article class="api-card api-card-disabled">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon dataforseo-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">DataForSEO &amp; SERP APIs</h2>
+                      <span class="api-provider-capability">Historical Monthly Volumes &amp; Difficulty</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status">
+                    <span class="status-badge badge-upcoming">Coming soon</span>
+                  </div>
+                </div>
+                <p class="api-card-desc">
+                  Supplies monthly historical search volumes, CPC bids and competitive keyword difficulty across global markets.
+                </p>
+                <div class="form-group disabled-group">
+                  <label class="form-label">API Credentials</label>
+                  <input type="text" class="text-input font-mono" placeholder="Coming soon" disabled />
+                </div>
+              </article>
+            </div>
+
+            <div class="api-keys-footer">
+              <button type="button" class="btn btn-sm btn-danger-subtle" id="btnClearAllKeys">
+                Clear All Stored Keys
+              </button>
+              <span class="footer-note muted small">
+                Obtain free API access from the <a href="https://www.bing.com/webmasters/api" target="_blank" rel="noopener noreferrer" class="link-external">Bing Webmaster Portal</a>.
+              </span>
+            </div>
           </div>
-          <span class="badge-privacy-pill">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-            </svg>
-            <span>Stored 100% in Browser (LocalStorage)</span>
-          </span>
-        </div>
+        </section>
+      </main>
 
-        <!-- Page Hero -->
-        <header class="api-keys-hero">
-          <div class="api-keys-hero-badge">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
-            </svg>
-            <span>Frontend Key Management</span>
-          </div>
-          <h1 class="api-keys-title">API Keys &amp; External Integrations</h1>
-          <p class="api-keys-lead">
-            Connect live search engine APIs to replace synthetic relevance estimates with real keyword search volume and web index document data.
-            Your API credentials stay safely in your browser and are never saved to our server or repository secrets.
-          </p>
-        </header>
-
-        <!-- Privacy Callout Alert -->
-        <div class="api-keys-notice">
-          <div class="notice-icon">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-          </div>
-          <div class="notice-body">
-            <strong>Zero Secrets in Code or Cloud:</strong>
-            All API keys entered here remain isolated in your browser's private local storage. Every team member or client can supply their own personal API key without shared server credentials.
-          </div>
-        </div>
-
-        <!-- Provider Cards Grid -->
-        <div class="api-keys-grid">
-          <!-- CARD 1: MICROSOFT BING API (ACTIVE) -->
-          <article class="api-card api-card-active" id="card-bing-api">
-            <div class="api-card-header">
-              <div class="api-provider-brand">
-                <div class="api-card-icon bing-icon" aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
-                  </svg>
-                </div>
-                <div>
-                  <h2 class="api-provider-name">Microsoft Bing Search API</h2>
-                  <span class="api-provider-capability">Real Search Volume &amp; Index Document Matches</span>
-                </div>
-              </div>
-              <div class="api-card-status" id="bingCardStatus">
-                <span class="status-dot dot-inactive"></span>
-                <span class="status-label">Not configured</span>
-              </div>
-            </div>
-
-            <p class="api-card-desc">
-              Fetches real-time search volume and estimated matching web pages from Bing's index for every keyword on your analyzed pages, replacing estimates with live search data.
-            </p>
-
-            <form class="api-card-form" id="formBingKey" onsubmit="return false;">
-              <div class="form-group">
-                <label for="bingApiKeyInput" class="form-label">
-                  <span>Bing API Key (Webmaster API Key or Azure Subscription Key)</span>
-                  <a href="https://www.bing.com/webmasters/api" target="_blank" rel="noopener noreferrer" class="link-external">Get Bing Webmaster API Key &nearr;</a>
-                </label>
-                <div class="input-with-tools">
-                  <input
-                    type="password"
-                    id="bingApiKeyInput"
-                    class="text-input font-mono"
-                    placeholder="Enter your 32-character Bing API key…"
-                    autocomplete="off"
-                    spellcheck="false"
-                  />
-                  <button type="button" class="btn-input-icon" id="btnToggleBingKeyVis" title="Show / hide key">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" id="eyeIconBing">
-                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
-                    </svg>
-                  </button>
-                  <button type="button" class="btn-input-icon" id="btnClearBingKeyInput" title="Clear input">
-                    &times;
-                  </button>
-                </div>
-              </div>
-
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="bingServiceType" class="form-label">Service / Endpoint Flavor</label>
-                  <select id="bingServiceType" class="select-input">
-                    <option value="webmaster" selected>Bing Webmaster Tools Keyword API (Recommended - Real Search Impressions)</option>
-                    <option value="azure">Azure Bing Web Search API v7 (Index Matches)</option>
-                    <option value="custom">Custom Endpoint</option>
-                  </select>
-                </div>
-
-                <div class="form-group">
-                  <label for="bingMarket" class="form-label">Market / Country Targeting</label>
-                  <select id="bingMarket" class="select-input">
-                    <option value="en-US" selected>en-US (United States)</option>
-                    <option value="en-GB">en-GB (United Kingdom)</option>
-                    <option value="en-CA">en-CA (Canada)</option>
-                    <option value="en-AU">en-AU (Australia)</option>
-                    <option value="de-DE">de-DE (Germany)</option>
-                    <option value="fr-FR">fr-FR (France)</option>
-                    <option value="es-ES">es-ES (Spain)</option>
-                    <option value="ja-JP">ja-JP (Japan)</option>
-                    <option value="global">All / Global</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="form-group" id="bingCustomEndpointGroup" hidden>
-                <label for="bingCustomEndpointInput" class="form-label">Custom Endpoint URL</label>
-                <input
-                  type="url"
-                  id="bingCustomEndpointInput"
-                  class="text-input font-mono"
-                  placeholder="https://your-endpoint/api"
-                />
-              </div>
-
-              <div class="form-group-checkbox">
-                <label class="checkbox-label">
-                  <input type="checkbox" id="bingAutoFetchCheck" checked />
-                  <span>Automatically fetch real Bing search volume for all keywords during page analysis</span>
-                </label>
-              </div>
-
-              <div class="api-card-citation-notice">
-                <span class="tag-bing">Citation Guarantee</span>
-                <span>All search volume figures are accurately marked and cited as <b>Source: Microsoft Bing API</b> across the data table, detail inspector, summary cards, and reports.</span>
-              </div>
-
-              <div class="api-card-actions">
-                <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveBingKey">
-                  Save Bing Key
-                </button>
-                <button type="button" class="btn btn-sm" id="btnTestBingKey">
-                  Test Connection
-                </button>
-                <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveBingKey">
-                  Remove Key
-                </button>
-              </div>
-
-              <!-- Test feedback / diagnostic banner -->
-              <div class="api-test-feedback" id="bingTestFeedback" hidden></div>
-            </form>
-          </article>
-
-          <!-- CARD 2: OPENAI / SEMANTIC ENRICHMENT (COMING SOON) -->
-          <article class="api-card api-card-disabled">
-            <div class="api-card-header">
-              <div class="api-provider-brand">
-                <div class="api-card-icon openai-icon" aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>
-                  </svg>
-                </div>
-                <div>
-                  <h2 class="api-provider-name">OpenAI API</h2>
-                  <span class="api-provider-capability">Semantic Intent, Content Gap Analysis &amp; Clustering</span>
-                </div>
-              </div>
-              <div class="api-card-status">
-                <span class="status-badge badge-upcoming">Coming soon</span>
-              </div>
-            </div>
-            <p class="api-card-desc">
-              Will integrate GPT-4o / embeddings for search intent classification, automatic semantic cluster label generation, and automated content brief expansion.
-            </p>
-            <div class="form-group disabled-group">
-              <label class="form-label">OpenAI API Key (sk-…)</label>
-              <input type="password" class="text-input font-mono" placeholder="sk-proj-… (Coming in next release)" disabled />
-            </div>
-          </article>
-
-          <!-- CARD 3: GOOGLE SEARCH CONSOLE (COMING SOON) -->
-          <article class="api-card api-card-disabled">
-            <div class="api-card-header">
-              <div class="api-provider-brand">
-                <div class="api-card-icon google-icon" aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z"/>
-                  </svg>
-                </div>
-                <div>
-                  <h2 class="api-provider-name">Google Search Console API</h2>
-                  <span class="api-provider-capability">Verified Organic Impressions, Clicks &amp; Positions</span>
-                </div>
-              </div>
-              <div class="api-card-status">
-                <span class="status-badge badge-upcoming">Coming soon</span>
-              </div>
-            </div>
-            <p class="api-card-desc">
-              Will correlate on-page heading structure directly with Google performance data (actual clicks, impressions, and CTR) for verified properties.
-            </p>
-            <div class="form-group disabled-group">
-              <label class="form-label">Google OAuth / Service Account</label>
-              <input type="text" class="text-input font-mono" placeholder="Google Search Console Service Account (Coming soon)" disabled />
-            </div>
-          </article>
-
-          <!-- CARD 4: DATAFORSEO / SEMRUSH (COMING SOON) -->
-          <article class="api-card api-card-disabled">
-            <div class="api-card-header">
-              <div class="api-provider-brand">
-                <div class="api-card-icon dataforseo-icon" aria-hidden="true">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <rect x="2" y="2" width="20" height="8" rx="2" ry="2"/><rect x="2" y="14" width="20" height="8" rx="2" ry="2"/><line x1="6" y1="6" x2="6.01" y2="6"/><line x1="6" y1="18" x2="6.01" y2="18"/>
-                  </svg>
-                </div>
-                <div>
-                  <h2 class="api-provider-name">DataForSEO &amp; SERP APIs</h2>
-                  <span class="api-provider-capability">Historical Monthly Volumes, CPC Bids &amp; Keyword Difficulty</span>
-                </div>
-              </div>
-              <div class="api-card-status">
-                <span class="status-badge badge-upcoming">Coming soon</span>
-              </div>
-            </div>
-            <p class="api-card-desc">
-              Will supply monthly historical search volumes, Google Ads cost-per-click values, and competitive keyword difficulty metrics across multiple regions.
-            </p>
-            <div class="form-group disabled-group">
-              <label class="form-label">API Credentials</label>
-              <input type="text" class="text-input font-mono" placeholder="DataForSEO Login / Token (Coming soon)" disabled />
-            </div>
-          </article>
-        </div>
-
-        <!-- Global Storage Footer -->
-        <div class="api-keys-footer">
-          <div class="footer-actions">
-            <button type="button" class="btn btn-sm btn-danger-subtle" id="btnClearAllKeys">
-              Clear All Stored Keys
-            </button>
-          </div>
-          <span class="footer-note muted small">
-            Need help? Bing API keys can be obtained from the <a href="https://azure.microsoft.com/en-us/pricing/details/cognitive-services/search-api/" target="_blank" rel="noopener noreferrer" class="link-external">Microsoft Azure Portal</a>. Free and pay-as-you-go tiers are supported.
-          </span>
-        </div>
-      </div>
-    </main>
+      <footer class="app-status-footer">
+        <span class="status-badge">
+          <span class="status-badge-dot" aria-hidden="true"></span>
+          <span id="status-text">Ready</span>
+        </span>
+        <span class="footer-sources" id="output-footer-meta">Awaiting page analysis</span>
+        <span class="footer-privacy">Exports: SVG &middot; CSV &middot; TXT &middot; Markdown &middot; PDF</span>
+      </footer>
+    </div>
 
     <div id="tip" role="tooltip"></div>
   </div>
@@ -718,41 +726,41 @@
           </thead>
           <tbody>
             <tr>
+              <td><strong>Overview</strong></td>
+              <td>Executive structural health score, key telemetry counts, topic cluster donut breakdown and prioritised next best SEO actions.</td>
+            </tr>
+            <tr>
               <td><strong>Knowledge graph</strong></td>
-              <td>Interactive D3 force-directed network and collapsible tree visualising either Topic Clusters (main topic &rarr; sub-topic clusters &rarr; keywords) or Heading Hierarchy (H1 &rarr; H2 &rarr; H3 sections, targeted heading keywords and supporting copy terms) with optional sentence co-occurrence links and SVG export.</td>
+              <td>Interactive D3 3D network and collapsible tree visualising either Topic Clusters or Heading Hierarchy with optional sentence co-occurrence links and SVG export.</td>
             </tr>
             <tr>
-              <td><strong>Data</strong></td>
-              <td>Sortable and filterable 17-column keyword table with relevance (0&ndash;100), tier, cluster, frequency, density, placement flags (title, H1, URL, meta, H2, H3, bold, alt, anchor) and first-seen position, plus one-click CSV downloads for keywords and sections.</td>
+              <td><strong>Keywords &amp; Bing</strong></td>
+              <td>Sortable and filterable 18-column keyword table with relevance (0&ndash;100), real Microsoft Bing search impressions, placement flags and CSV downloads.</td>
             </tr>
             <tr>
-              <td><strong>Text</strong></td>
-              <td>Plain-text topical outline of top keywords, topic clusters and the heading &rarr; keyword &rarr; supporting-terms tree, ready to copy or download as .txt.</td>
+              <td><strong>Text Outline</strong></td>
+              <td>Plain-text topical outline of top keywords, topic clusters and the heading hierarchy, ready to copy or download as .txt.</td>
             </tr>
             <tr>
-              <td><strong>Report</strong></td>
-              <td>Written diagnostic report with a main-topic placement checklist, top keywords, topic clusters, section-by-section alignment breakdown, on-page issues and Markdown/PDF export.</td>
+              <td><strong>Audit Report</strong></td>
+              <td>Written diagnostic report with a main-topic placement checklist, topic clusters, section-by-section alignment breakdown, data citations and Markdown/PDF export.</td>
             </tr>
           </tbody>
         </table>
       </div>
 
-      <h3>Questions</h3>
+      <h3>Methodology FAQ</h3>
       <details>
         <summary>How is keyword relevance (0&ndash;100) calculated?</summary>
-        <p>Every 1&ndash;4 word phrase that does not start or end with a stop word is extracted and stemmed so singular and plural forms merge. Each phrase is scored using placement weights (title 10, H1 8, URL slug 6, H2 5, meta description 5, H3 3, H4&ndash;H6 2, bold and image alt 1.5, anchor text 1), body copy frequency with diminishing returns (count^0.7), an opening-copy bonus (+2 in the first 10% of words), an exact title/H1 match bonus (+20), a specificity multiplier for multi-word phrases and a section-spread multiplier. Fragments that appear almost exclusively inside a longer phrase are discounted or removed, and scores are normalised to 0&ndash;100.</p>
-      </details>
-      <details>
-        <summary>How are topic clusters built?</summary>
-        <p>Keywords are grouped by their strongest shared stemmed term (weighted by relevance). Terms belonging to the page&rsquo;s main topic are reserved as a last resort so the clusters reveal distinct sub-topics rather than collapsing into a single group.</p>
+        <p>Every 1&ndash;4 word phrase that does not start or end with a stop word is extracted and stemmed so singular and plural forms merge. Each phrase is scored using placement weights (title 10, H1 8, URL slug 6, H2 5, meta description 5, H3 3, H4&ndash;H6 2, bold and image alt 1.5, anchor text 1), body copy frequency with diminishing returns (count^0.7), an opening-copy bonus, an exact title/H1 match bonus, a specificity multiplier and a section-spread multiplier.</p>
       </details>
       <details>
         <summary>What does the section alignment score measure?</summary>
-        <p>Section support (0&ndash;100) blends three on-page signals: whether the heading&rsquo;s target keywords recur in that section&rsquo;s copy (50%, with partial credit when individual words appear), how many supporting copy terms are semantically related to the heading (30%) and section depth (20%, reaching full credit at 150+ words).</p>
+        <p>Section support (0&ndash;100) blends three on-page signals: whether the heading&rsquo;s target keywords recur in that section&rsquo;s copy (50%), how many supporting copy terms are semantically related to the heading (30%) and section depth (20%).</p>
       </details>
       <details>
-        <summary>What if a page blocks scrapers or renders with client-side JavaScript?</summary>
-        <p>Click &ldquo;Paste HTML instead&rdquo; in the left panel, copy the rendered outerHTML from your browser&rsquo;s DevTools Elements panel and paste it into the studio. Keep the page URL filled in so the URL slug is still included in the scoring.</p>
+        <summary>How is Bing Search Volume sourced?</summary>
+        <p>Search impressions are queried directly from the Microsoft Bing API using your personal browser-stored API key and cited explicitly across all views.</p>
       </details>
     </div>
   </dialog>
