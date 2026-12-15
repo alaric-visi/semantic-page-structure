@@ -1021,8 +1021,11 @@ function initStudio(): void {
         tone: 'warn',
       });
     });
-    d.issues.slice(0, 3).forEach((iss) => {
-      if (actions.length < 4) {
+    d.issues.forEach((iss) => {
+      const alreadyMentioned = actions.some((a) =>
+        iss.message.toLowerCase().includes('weak') && a.title.startsWith('Strengthen Weak Heading')
+      );
+      if (actions.length < 4 && !alreadyMentioned) {
         actions.push({
           title: trunc(iss.message, 58),
           desc: `Detected by structural audit (${iss.severity} priority).`,
@@ -3915,7 +3918,40 @@ function initStudio(): void {
       analyze();
     }
   } else if (params.get('test') === '1' || params.get('demo') === 'test') {
+    const modeParam = params.get('mode');
+    if (modeParam === 'clusters' || modeParam === 'structure') {
+      state.mode = modeParam;
+      $$('#modeSeg button').forEach((b) =>
+        b.classList.toggle('on', (b as HTMLElement).dataset.v === modeParam)
+      );
+    }
+    const layoutParam = params.get('layout');
+    if (layoutParam === 'network' || layoutParam === 'tree') {
+      state.layout = layoutParam;
+      $$('#layoutSeg button').forEach((b) =>
+        b.classList.toggle('on', (b as HTMLElement).dataset.v === layoutParam)
+      );
+    }
+    if (params.get('cooc') === '1') {
+      state.cooc = true;
+      const coocEl = $<HTMLInputElement>('#cooc');
+      if (coocEl) coocEl.checked = true;
+    }
+    if (params.get('labels') === '1') {
+      state.allLabels = true;
+      const lblEl = $<HTMLInputElement>('#allLabels');
+      if (lblEl) lblEl.checked = true;
+    }
     loadTestData();
+    const navParam = params.get('nav') as NavRoute | null;
+    if (navParam) {
+      setActiveNav(navParam);
+    }
+  } else {
+    const navParam = params.get('nav') as NavRoute | null;
+    if (navParam) {
+      setActiveNav(navParam);
+    }
   }
 }
 
