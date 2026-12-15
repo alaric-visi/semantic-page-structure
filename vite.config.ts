@@ -13,7 +13,8 @@ function pageStructureApiPlugin(): Plugin {
             url !== '/api/page-structure/analyze' &&
             url !== '/api/analyze' &&
             url !== '/api/keywords/volume' &&
-            url !== '/api/volume'
+            url !== '/api/volume' &&
+            url !== '/api/crux'
           ) {
             return next();
           }

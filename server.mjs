@@ -38,7 +38,8 @@ const server = http.createServer(async (req, res) => {
     urlPath === '/api/page-structure/analyze' ||
     urlPath === '/api/analyze' ||
     urlPath === '/api/keywords/volume' ||
-    urlPath === '/api/volume'
+    urlPath === '/api/volume' ||
+    urlPath === '/api/crux'
   ) {
     try {
       const chunks = [];

@@ -45,6 +45,10 @@ export interface KeywordEntry {
   cluster?: string;
   search_volume?: number | null;
   search_volume_formatted?: string | null;
+  seodata_volume?: number | null;
+  seodata_cpc?: number | null;
+  seodata_competition?: number | null;
+  seodata_country?: string | null;
 }
 
 export interface HeadingKeywordRef {

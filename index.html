@@ -65,58 +65,6 @@
 
       <div class="sidebar-scroll">
         <div class="nav-group">
-          <div class="nav-group-label">WORKSPACE</div>
-          <nav class="nav-list" role="tablist" aria-label="Analysis views">
-            <button type="button" class="nav-item" data-nav="overview" data-tab="overview">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
-                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
-                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
-                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
-              </svg>
-              <span>Overview</span>
-            </button>
-            <button type="button" class="nav-item" data-nav="graph" data-tab="graph">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <circle cx="12" cy="12" r="2.5"/>
-                <circle cx="5" cy="6" r="2"/>
-                <circle cx="19" cy="6" r="2"/>
-                <circle cx="6" cy="18" r="2"/>
-                <circle cx="18" cy="18" r="2"/>
-                <path d="M6.6 7.5L10 10.5M17.4 7.5L14 10.5M7.5 16.5L10.3 13.7M16.5 16.5L13.7 13.7"/>
-              </svg>
-              <span>Knowledge Graph</span>
-            </button>
-            <button type="button" class="nav-item" data-nav="data" data-tab="data">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <line x1="8" y1="6" x2="21" y2="6"/>
-                <line x1="8" y1="12" x2="21" y2="12"/>
-                <line x1="8" y1="18" x2="21" y2="18"/>
-                <circle cx="4" cy="6" r="1"/>
-                <circle cx="4" cy="12" r="1"/>
-                <circle cx="4" cy="18" r="1"/>
-              </svg>
-              <span>Keywords &amp; Bing</span>
-            </button>
-            <button type="button" class="nav-item" data-nav="text" data-tab="text">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M4 6h16M4 12h10M4 18h14"/>
-              </svg>
-              <span>Text Outline</span>
-            </button>
-            <button type="button" class="nav-item" data-nav="report" data-tab="report">
-              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                <polyline points="14 2 14 8 20 8"/>
-                <line x1="8" y1="13" x2="16" y2="13"/>
-                <line x1="8" y1="17" x2="13" y2="17"/>
-              </svg>
-              <span>Audit Report</span>
-            </button>
-          </nav>
-        </div>
-
-        <div class="nav-group">
           <div class="nav-group-label">MANAGE</div>
           <nav class="nav-list">
             <button type="button" class="nav-item is-active" data-nav="analyze" id="nav-analyze">
@@ -151,22 +99,63 @@
             </button>
           </nav>
         </div>
-      </div>
 
-      <!-- Bottom Cobalt Action Card -->
-      <div class="sidebar-cta-wrap">
-        <div class="sidebar-cta-card">
-          <div class="cta-card-title">Analyse New Page</div>
-          <div class="cta-card-sub">Map headings, clusters &amp; Bing demand.</div>
-          <button type="button" class="cta-card-btn" id="btn-sidebar-new-scan">
-            <span>Run Scan</span>
-            <span class="cta-btn-arrow" aria-hidden="true">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
-                <line x1="7" y1="17" x2="17" y2="7"/>
-                <polyline points="7 7 17 7 17 17"/>
+        <div class="nav-group">
+          <div class="nav-group-label">WORKSPACE</div>
+          <nav class="nav-list" role="tablist" aria-label="Analysis views">
+            <button type="button" class="nav-item" data-nav="overview" data-tab="overview">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                <rect x="14" y="14" width="7" height="7" rx="1.5"/>
               </svg>
-            </span>
-          </button>
+              <span>Overview</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="graph" data-tab="graph">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="12" cy="12" r="2.5"/>
+                <circle cx="5" cy="6" r="2"/>
+                <circle cx="19" cy="6" r="2"/>
+                <circle cx="6" cy="18" r="2"/>
+                <circle cx="18" cy="18" r="2"/>
+                <path d="M6.6 7.5L10 10.5M17.4 7.5L14 10.5M7.5 16.5L10.3 13.7M16.5 16.5L13.7 13.7"/>
+              </svg>
+              <span>Knowledge Graph</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="data" data-tab="data">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <line x1="8" y1="6" x2="21" y2="6"/>
+                <line x1="8" y1="12" x2="21" y2="12"/>
+                <line x1="8" y1="18" x2="21" y2="18"/>
+                <circle cx="4" cy="6" r="1"/>
+                <circle cx="4" cy="12" r="1"/>
+                <circle cx="4" cy="18" r="1"/>
+              </svg>
+              <span>Keywords &amp; Volume</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="ux" data-tab="ux">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
+              </svg>
+              <span>UX Report (CrUX)</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="text" data-tab="text">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h14"/>
+              </svg>
+              <span>Text Outline</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="report" data-tab="report">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <line x1="8" y1="13" x2="16" y2="13"/>
+                <line x1="8" y1="17" x2="13" y2="17"/>
+              </svg>
+              <span>Audit Report</span>
+            </button>
+          </nav>
         </div>
       </div>
     </aside>
@@ -410,6 +399,13 @@
                   <span>Fetch Bing Volume</span>
                 </button>
                 <span class="bing-vol-status-pill" id="bingVolStatus" hidden></span>
+                <button type="button" class="btn btn-xs btn-seodata-action" id="btnFetchSeodataVol" title="Fetch monthly search volume, CPC & competition from seodata.dev API">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                    <path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/>
+                  </svg>
+                  <span>Fetch Seodata Vol.</span>
+                </button>
+                <span class="seodata-vol-status-pill" id="seodataVolStatus" hidden></span>
                 <button type="button" class="btn btn-xs" id="csvKw">Keywords CSV</button>
                 <button type="button" class="btn btn-xs" id="csvSec">Sections CSV</button>
               </div>
@@ -420,17 +416,59 @@
                 <span class="tag-bing">Source: Microsoft Bing API</span>
                 <span class="citation-text" id="bingCitationText">Search volume figures sourced from Microsoft Bing Webmaster Tools API (GetKeywordStats). Metric reflects organic search impressions across the Bing network.</span>
               </div>
+              <div class="data-citation-banner" id="seodataCitationBanner" hidden>
+                <span class="tag-seodata">Source: seodata.dev API</span>
+                <span class="citation-text" id="seodataCitationText">Monthly keyword search volume, USD CPC, and competition metrics sourced from seodata.dev API (<code>GET /v1/keyword</code>).</span>
+              </div>
             </section>
 
-            <!-- VIEW 4: PLAIN-TEXT OUTLINE -->
+            <!-- VIEW 4: PLAIN-TEXT / JSON OUTLINE -->
             <section class="view-panel" id="p-text">
               <div class="toolbar">
-                <span class="muted small">Plain-text topical outline. Paste it into a content brief, specification or ticket.</span>
+                <div class="seg" id="textFormatSeg" role="group" aria-label="Outline Output Format">
+                  <button type="button" data-v="text" class="on">Plain Text</button>
+                  <button type="button" data-v="json">JSON</button>
+                </div>
+                <span class="muted small" id="textFormatHint">Topical outline ready to paste into a brief, spec or pipeline.</span>
                 <span class="spacer"></span>
                 <button type="button" class="btn btn-xs" id="copyTxt">Copy</button>
                 <button type="button" class="btn btn-xs" id="dlTxt">Download .txt</button>
               </div>
+              <div class="toolbar jg-subbar" id="jsonSubToolbar" hidden>
+                <div class="seg" id="jsonViewModeSeg" role="group" aria-label="JSON Display Mode">
+                  <button type="button" data-v="raw" class="on">Raw JSON</button>
+                  <button type="button" data-v="grid">JSON Grid View</button>
+                </div>
+                <div class="jg-controls" id="jsonGridControls" hidden>
+                  <div class="jg-search-box">
+                    <input type="search" id="jgSearchInput" class="text-input jg-search-input" placeholder="Search keys or values…" aria-label="Search JSON tree" />
+                    <span class="muted mono small jg-search-count" id="jgSearchCount"></span>
+                    <button type="button" class="btn btn-xs" id="jgSearchPrev" title="Previous match">&uarr;</button>
+                    <button type="button" class="btn btn-xs" id="jgSearchNext" title="Next match">&darr;</button>
+                  </div>
+                  <button type="button" class="btn btn-xs" id="jgExpandAll">Expand all</button>
+                  <button type="button" class="btn btn-xs" id="jgCollapseAll">Collapse</button>
+                  <button type="button" class="btn btn-xs" id="jgOpenDepth">2 levels</button>
+                </div>
+              </div>
               <pre id="textOut"></pre>
+              <div class="jg-view-wrap" id="jsonGridWrap" hidden>
+                <div class="jg-scroll">
+                  <div id="jsonGridMount" class="json-grid-container"></div>
+                </div>
+                <div class="jg-path-bar" id="jgPathBar">
+                  <select id="jgPathFormatSel" class="select-input select-compact" aria-label="Path syntax">
+                    <option value="js">JS Path</option>
+                    <option value="jsonpath">JSONPath</option>
+                    <option value="jq">jq</option>
+                  </select>
+                  <code id="jgSelectedPath" class="jg-selected-path muted">Click any key, index or value in the grid to inspect its path…</code>
+                  <span class="spacer"></span>
+                  <button type="button" class="btn btn-xs" id="jgCopyPath" disabled>Copy path</button>
+                  <button type="button" class="btn btn-xs" id="jgCopyVal" disabled>Copy value</button>
+                  <button type="button" class="btn btn-xs" id="jgExportSelectedCsv" hidden>Export CSV</button>
+                </div>
+              </div>
             </section>
 
             <!-- VIEW 5: WRITTEN REPORT -->
@@ -442,6 +480,34 @@
                 <button type="button" class="btn btn-xs" id="printRep">Print / save PDF</button>
               </div>
               <article class="report" id="reportOut"></article>
+            </section>
+
+            <!-- VIEW 6: UX REPORT (GOOGLE CHROME UX REPORT / CRUX API) -->
+            <section class="view-panel" id="p-ux">
+              <div class="toolbar crux-toolbar">
+                <div class="seg" id="cruxModeSeg" role="group" aria-label="CrUX Comparison Mode">
+                  <button type="button" data-v="single" class="on">Single</button>
+                  <button type="button" data-v="device-compare">Phone vs Desktop</button>
+                  <button type="button" data-v="url-compare">Compare A / B</button>
+                </div>
+                <input id="cruxTargetA" type="text" class="text-input mono crux-url-input" placeholder="https://example.com/page" aria-label="Primary CrUX Target URL" />
+                <input id="cruxTargetB" type="text" class="text-input mono crux-url-input" placeholder="Comparison URL B" aria-label="Secondary CrUX Target URL" hidden />
+                <select id="cruxScopeSel" class="select-input select-compact" aria-label="CrUX Scope">
+                  <option value="url">URL</option>
+                  <option value="origin">Origin</option>
+                </select>
+                <select id="cruxDeviceSel" class="select-input select-compact" aria-label="CrUX Form Factor">
+                  <option value="">All Devices</option>
+                  <option value="PHONE">Phone</option>
+                  <option value="DESKTOP">Desktop</option>
+                  <option value="TABLET">Tablet</option>
+                </select>
+                <button type="button" class="btn btn-sm btn-primary-action" id="btnRunCrux">Run CrUX Report</button>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-xs" id="btnCruxCopyMd">Copy Markdown</button>
+                <button type="button" class="btn btn-xs" id="btnCruxDownloadJson">Download JSON</button>
+              </div>
+              <div id="cruxReportContainer" class="crux-report-scroll"></div>
             </section>
           </div>
         </section>
@@ -605,6 +671,215 @@
                 </form>
               </article>
 
+              <!-- SEODATA.DEV API (ACTIVE) -->
+              <article class="api-card api-card-active" id="card-seodata-api">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon seodata-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">seodata.dev API</h2>
+                      <span class="api-provider-capability">Monthly Search Volume, CPC &amp; Competition</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status" id="seodataCardStatus">
+                    <span class="status-dot dot-inactive"></span>
+                    <span class="status-label">Not configured</span>
+                  </div>
+                </div>
+
+                <p class="api-card-desc">
+                  Fetches monthly keyword search volume, USD CPC, and competition alongside Bing volume via <code>api.seodata.dev/v1/keyword</code>.
+                </p>
+
+                <form class="api-card-form" id="formSeodataKey" onsubmit="return false;">
+                  <div class="form-group">
+                    <label for="seodataApiKeyInput" class="form-label">
+                      <span>seodata.dev Bearer API Key</span>
+                      <a href="https://www.seodata.dev/" target="_blank" rel="noopener noreferrer" class="link-external">Get Seodata Key &nearr;</a>
+                    </label>
+                    <div class="input-with-tools">
+                      <input
+                        type="password"
+                        id="seodataApiKeyInput"
+                        class="text-input font-mono"
+                        placeholder="sd_live_… (Enter your seodata.dev API key)"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                      <button type="button" class="btn-input-icon" id="btnToggleSeodataKeyVis" title="Show / hide key">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="btn-input-icon" id="btnClearSeodataKeyInput" title="Clear input">
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="seodataCountry" class="form-label">Country Targeting</label>
+                      <select id="seodataCountry" class="select-input">
+                        <option value="us" selected>United States (us)</option>
+                        <option value="gb">United Kingdom (gb)</option>
+                        <option value="ca">Canada (ca)</option>
+                        <option value="au">Australia (au)</option>
+                        <option value="de">Germany (de)</option>
+                        <option value="fr">France (fr)</option>
+                        <option value="es">Spain (es)</option>
+                        <option value="in">India (in)</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="seodataCustomEndpointInput" class="form-label">Endpoint (Optional override)</label>
+                      <input
+                        type="url"
+                        id="seodataCustomEndpointInput"
+                        class="text-input font-mono"
+                        placeholder="https://api.seodata.dev/v1/keyword"
+                      />
+                    </div>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="seodataAutoFetchCheck" checked />
+                      <span>Automatically fetch seodata.dev keyword volumes during page analysis</span>
+                    </label>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="seodataAnonymousCheck" />
+                      <span>Use free anonymous tier (20 lookups/day) when no Bearer key is entered</span>
+                    </label>
+                  </div>
+
+                  <div class="api-card-citation-notice">
+                    <span class="tag-seodata">Citation Guarantee</span>
+                    <span>All search volumes fetched from this endpoint are clearly marked as <b>Source: seodata.dev API</b> beside Bing volume across tables, inspectors and reports.</span>
+                  </div>
+
+                  <div class="api-card-actions">
+                    <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveSeodataKey">
+                      Save Seodata Config
+                    </button>
+                    <button type="button" class="btn btn-sm" id="btnTestSeodataKey">
+                      Test Connection
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveSeodataKey">
+                      Remove Config
+                    </button>
+                  </div>
+
+                  <div class="api-test-feedback" id="seodataTestFeedback" hidden></div>
+                </form>
+              </article>
+
+              <!-- GOOGLE CHROME UX REPORT (CRUX) API (ACTIVE) -->
+              <article class="api-card api-card-active" id="card-crux-api">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon crux-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">Google CrUX API</h2>
+                      <span class="api-provider-capability">Core Web Vitals &amp; 40-Week Field UX History</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status" id="cruxCardStatus">
+                    <span class="status-dot dot-inactive"></span>
+                    <span class="status-label">Not configured</span>
+                  </div>
+                </div>
+
+                <p class="api-card-desc">
+                  Powers the UX Report using Google&rsquo;s Chrome UX Report API (<code>crux-api</code> integration) for live 28-day LCP, INP, CLS, LCP sub-part waterfalls and 40-week field trends.
+                </p>
+
+                <form class="api-card-form" id="formCruxKey" onsubmit="return false;">
+                  <div class="form-group">
+                    <label for="cruxApiKeyInput" class="form-label">
+                      <span>Google CrUX API Key</span>
+                      <a href="https://console.cloud.google.com/apis/library/chromeuxreport.googleapis.com" target="_blank" rel="noopener noreferrer" class="link-external">Enable &amp; Get CrUX Key &nearr;</a>
+                    </label>
+                    <div class="input-with-tools">
+                      <input
+                        type="password"
+                        id="cruxApiKeyInput"
+                        class="text-input font-mono"
+                        placeholder="AIzaSy… (Enter your Google CrUX API key)"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                      <button type="button" class="btn-input-icon" id="btnToggleCruxKeyVis" title="Show / hide key">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="btn-input-icon" id="btnClearCruxKeyInput" title="Clear input">
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="cruxDefaultScope" class="form-label">Default Query Scope</label>
+                      <select id="cruxDefaultScope" class="select-input">
+                        <option value="url" selected>Page URL (Fallback to Origin)</option>
+                        <option value="origin">Site Origin (Domain-wide)</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="cruxDefaultDevice" class="form-label">Default Device Filter</label>
+                      <select id="cruxDefaultDevice" class="select-input">
+                        <option value="" selected>All Devices</option>
+                        <option value="PHONE">Phone</option>
+                        <option value="DESKTOP">Desktop</option>
+                        <option value="TABLET">Tablet</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="cruxAutoFetchCheck" checked />
+                      <span>Automatically query CrUX field data when analysing a page URL</span>
+                    </label>
+                  </div>
+
+                  <div class="api-card-citation-notice">
+                    <span class="tag-bing">Citation Guarantee</span>
+                    <span>Live field vitals are cited as <b>Source: Google Chrome UX Report (CrUX) API</b> alongside collection dates and URL normalisation details.</span>
+                  </div>
+
+                  <div class="api-card-actions">
+                    <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveCruxKey">
+                      Save CrUX Key
+                    </button>
+                    <button type="button" class="btn btn-sm" id="btnTestCruxKey">
+                      Test Connection
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveCruxKey">
+                      Remove Key
+                    </button>
+                  </div>
+
+                  <div class="api-test-feedback" id="cruxTestFeedback" hidden></div>
+                </form>
+              </article>
+
               <!-- OPENAI -->
               <article class="api-card api-card-disabled">
                 <div class="api-card-header">
@@ -745,8 +1020,8 @@
               <td>Interactive D3 3D network and collapsible tree visualising either Topic Clusters or Heading Hierarchy with optional sentence co-occurrence links and SVG export.</td>
             </tr>
             <tr>
-              <td><strong>Keywords &amp; Bing</strong></td>
-              <td>Sortable and filterable 18-column keyword table with relevance (0&ndash;100), real Microsoft Bing search impressions, placement flags and CSV downloads.</td>
+              <td><strong>Keywords &amp; Volume</strong></td>
+              <td>Sortable and filterable keyword table with relevance (0&ndash;100), side-by-side Microsoft Bing search impressions and seodata.dev monthly volume, placement flags and CSV downloads.</td>
             </tr>
             <tr>
               <td><strong>Text Outline</strong></td>
@@ -770,8 +1045,8 @@
         <p>Section support (0&ndash;100) blends three on-page signals: whether the heading&rsquo;s target keywords recur in that section&rsquo;s copy (50%), how many supporting copy terms are semantically related to the heading (30%) and section depth (20%).</p>
       </details>
       <details>
-        <summary>How is Bing Search Volume sourced?</summary>
-        <p>Search impressions are queried directly from the Microsoft Bing API using your personal browser-stored API key and cited explicitly across all views.</p>
+        <summary>How are Bing &amp; seodata.dev Search Volumes sourced?</summary>
+        <p>Bing impressions and seodata.dev monthly keyword volumes (with USD CPC &amp; competition) are queried using your personal browser-stored credentials and cited explicitly side-by-side across all views.</p>
       </details>
     </div>
   </dialog>

@@ -2,7 +2,7 @@
 
 An open-source, client-first technical SEO intelligence platform that reverse-engineers on-page topical authority, heading hierarchy and semantic keyword distribution.
 
-Built for technical SEOs, content architects and search engineers, this application parses raw HTML or live URLs, strips away document boilerplate, constructs a hierarchical section tree, scores candidate phrases across multiple on-page zones, clusters related entities, detects heading-to-copy alignment gaps and correlates on-page signals with real search query impressions from the Microsoft Bing API.
+Built for technical SEOs, content architects and search engineers, this application parses raw HTML or live URLs, strips away document boilerplate, constructs a hierarchical section tree, scores candidate phrases across multiple on-page zones, clusters related entities, detects heading-to-copy alignment gaps, benchmarks real-user Core Web Vitals via Chrome UX Report (CrUX) and correlates on-page signals with live demand metrics from both the Microsoft Bing API and seodata.dev API.
 
 ![Semantic Page Structure Studio Overview Dashboard](./docs/screenshots/01-overview-dashboard.png)
 
@@ -16,9 +16,11 @@ Built for technical SEOs, content architects and search engineers, this applicat
   - [2. Executive Overview Dashboard](#2-executive-overview-dashboard)
   - [3. Interactive 3D Knowledge Graph (Topic Clusters)](#3-interactive-3d-knowledge-graph-topic-clusters)
   - [4. Heading Hierarchy Mapping](#4-heading-hierarchy-mapping)
-  - [5. Keywords and Microsoft Bing Impressions Table](#5-keywords-and-microsoft-bing-impressions-table)
-  - [6. Written Audit Report and Brief Exports](#6-written-audit-report-and-brief-exports)
-  - [7. Client-Side API Key Integrations](#7-client-side-api-key-integrations)
+  - [5. Keywords, Microsoft Bing and seodata.dev Volume Table](#5-keywords-microsoft-bing-and-seodatadev-volume-table)
+  - [6. Chrome UX Report (CrUX) Field Performance](#6-chrome-ux-report-crux-field-performance)
+  - [7. Text Outline, Raw JSON and JSON Grid View](#7-text-outline-raw-json-and-json-grid-view)
+  - [8. Written Audit Report and Brief Exports](#8-written-audit-report-and-brief-exports)
+  - [9. Client-Side API Key Integrations](#9-client-side-api-key-integrations)
 - [System Architecture](#system-architecture)
   - [1. DOM Sanitisation and Boilerplate Stripping](#1-dom-sanitisation-and-boilerplate-stripping)
   - [2. Heading Hierarchy and Section Tree Reconstruction](#2-heading-hierarchy-and-section-tree-reconstruction)
@@ -26,10 +28,12 @@ Built for technical SEOs, content architects and search engineers, this applicat
   - [4. Topical Entity Clustering](#4-topical-entity-clustering)
   - [5. Heading-to-Copy Support Alignment](#5-heading-to-copy-support-alignment)
   - [6. Sentence-Level Co-occurrence Matrix](#6-sentence-level-co-occurrence-matrix)
-  - [7. Real-Time Microsoft Bing Webmaster Intelligence](#7-real-time-microsoft-bing-webmaster-intelligence)
+  - [7. Real-Time Bing, seodata.dev and CrUX Field Intelligence](#7-real-time-bing-seodatadev-and-crux-field-intelligence)
+  - [8. Client-Side JSON Grid Engine](#8-client-side-json-grid-engine)
 - [API Reference and Code Examples](#api-reference-and-code-examples)
   - [Analyse Endpoint (`/api/page-structure/analyze`)](#analyse-endpoint-apipage-structureanalyze)
   - [Search Volume Endpoint (`/api/keywords/volume`)](#search-volume-endpoint-apikeywordsvolume)
+  - [Chrome UX Report Endpoint (`/api/crux`)](#chrome-ux-report-endpoint-apicrux)
   - [Programmatic TypeScript Integration](#programmatic-typescript-integration)
 - [Security and SSRF Defence](#security-and-ssrf-defence)
 - [Getting Started and Offline Development](#getting-started-and-offline-development)
@@ -61,7 +65,7 @@ Traditional SEO tools typically check keyword density across the whole page or e
 
 ## Interface and Usability Tour
 
-The application uses an uncluttered persistent sidebar workspace designed for rapid technical auditing. All analytical views stay synchronised against the active document so you can move seamlessly from executive diagnostics down to individual keyword rows and DOM headings.
+The application uses an uncluttered persistent sidebar workspace structured with the **MANAGE** controls (`New Analysis`, `Load Test Data`, `Integrations` and `Methodology`) pinned at the top above the **WORKSPACE** analytical views. All views stay synchronised against the active document so you can move seamlessly from executive diagnostics down to individual keyword rows, Core Web Vitals field data and DOM headings.
 
 ### 1. Focused Page Analysis and Offline Test Data
 
@@ -73,7 +77,7 @@ Start an audit by entering any live public URL, toggling **Paste HTML instead** 
 
 Once a document is analysed, **Overview** surfaces high-signal metrics in a two-tier bento dashboard:
 - **Structural Health Gauge**: Displays the document's average heading-to-copy alignment grade alongside total scored keywords, cluster count and body word count.
-- **Analysed Page Snapshot**: Compares core topic focus percentage (`Primary` and `Secondary` density) against live Microsoft Bing search impressions.
+- **Analysed Page Snapshot**: Compares core topic focus percentage (`Primary` and `Secondary` density) against live Microsoft Bing impressions, seodata.dev monthly volume and Chrome UX Report Core Web Vitals pass/fail status.
 - **Top Topic Clusters Ring**: Visualises semantic entity share across the main detected clusters.
 - **Next Best Actions**: Estimates projected score improvement (`+pts`) and prioritises missing metadata placements, weak headings and structural issues.
 
@@ -94,21 +98,40 @@ Toggle between **Topic clusters** and **Heading hierarchy** (in either **Network
 
 ![Heading Hierarchy 3D Network](./docs/screenshots/03-heading-hierarchy-graph.png)
 
-### 5. Keywords and Microsoft Bing Impressions Table
+### 5. Keywords, Microsoft Bing and seodata.dev Volume Table
 
-The **Keywords & Bing** view delivers a sortable 18-column telemetry table showing relevance scores, tier badges, topic clusters, word counts, copy density, section distribution and exact on-page placement ticks (`Title`, `H1`, `URL`, `Meta`, `H2`, `H3`, `Bold`). When a Bing API key is stored in the browser, real organic search query impressions are fetched automatically and explicitly cited as `Source: Microsoft Bing API`. You can export filtered views to CSV in one click.
+The **Keywords & Volume** view delivers a sortable telemetry table showing relevance scores, tier badges, topic clusters, word counts, copy density, section distribution and exact on-page placement ticks (`Title`, `H1`, `URL`, `Meta`, `H2`, `H3`, `Bold`) alongside dual search demand columns:
+- **Bing Search Vol.**: Organic search query impressions fetched from Microsoft Bing and cited as `Source: Microsoft Bing API`.
+- **Seodata Vol.**: Monthly search volume, USD CPC and competition metrics fetched from `api.seodata.dev` and cited as `Source: seodata.dev API`.
+
+Both batch fetching and per-keyword lookups are supported, and filtered rows export cleanly to UTF-8 CSV with provenance columns preserved.
 
 ![Keywords and Bing Data Table](./docs/screenshots/04-keywords-bing-table.png)
 
-### 6. Written Audit Report and Brief Exports
+### 6. Chrome UX Report (CrUX) Field Performance
 
-The **Audit Report** tab compiles a structured technical SEO diagnostic document complete with a main-topic placement checklist, top keyword breakdown, sub-topic cluster inventory, section-by-section support scores (`Strong`, `Moderate` or `Weak`), prioritised remediation notes and source citations. Reports can be downloaded directly as Markdown (`.md`) or printed cleanly to PDF.
+The **UX Report (CrUX)** panel integrates Google's Chrome UX Report API (adapted from [`alaric-visi/crux-api`](https://github.com/alaric-visi/crux-api)) so each analysed URL receives a 28-day field performance audit alongside its semantic score:
+- **Core Web Vitals and Diagnostics**: Evaluates p75 scores and good/needs-improvement/poor density histograms for `LCP`, `INP`, `CLS`, `FCP`, `TTFB` and `RTT`.
+- **40-Week Trend Sparklines**: Queries the CrUX History API to plot multi-month p75 trajectory and delta changes against Google's "Good" threshold.
+- **Image LCP Sub-Parts Waterfall**: Breaks LCP latency down into Time to First Byte, Resource Load Delay, Resource Load Duration and Element Render Delay alongside Image vs Text splits.
+- **Traffic Splits and Comparisons**: Visualises form factor and navigation type fractions, compares **Phone vs Desktop** or arbitrary **Compare A / B** URLs/origins, supports automatic `404` URL-to-Origin fallback and exports clean Markdown or JSON.
+
+### 7. Text Outline, Raw JSON and JSON Grid View
+
+Switch to **Text Outline** to inspect and export the full document hierarchy in three formats:
+- **Plain Text**: ASCII indented cluster tree and heading hierarchy ready to drop into content briefs or tickets.
+- **Raw JSON**: Syntax-highlighted structural payload (`page`, `top_keywords`, `topic_clusters`, nested `heading_hierarchy` and `issues`) synced with any fetched Bing or seodata.dev telemetry.
+- **JSON Grid View**: Powered by the framework-agnostic `JSONGrid` engine from [`alaric-visi/json-grid-view`](https://github.com/alaric-visi/json-grid-view), rendering flat object arrays as sortable data tables or cards with content-aware column sizing (`measureColumnSizing`) so long URLs, headings and nested sub-tables expand cleanly instead of compressing text vertically. Includes tree search, depth expansion, copyable `JS Path` / `JSONPath` / `jq` expressions and formula-safe array CSV exports.
+
+### 8. Written Audit Report and Brief Exports
+
+The **Audit Report** tab compiles a structured technical SEO diagnostic document complete with a main-topic placement checklist, top keyword breakdown (with Bing and Seodata demand columns), sub-topic cluster inventory, section-by-section support scores (`Strong`, `Moderate` or `Weak`), prioritised remediation notes and source citations. Reports can be downloaded directly as Markdown (`.md`) or printed cleanly to PDF.
 
 ![Written Audit Report](./docs/screenshots/07-audit-report.png)
 
-### 7. Client-Side API Key Integrations
+### 9. Client-Side API Key Integrations
 
-Under **Integrations** (or **API Keys** in the header bar), users enter their own Microsoft Bing Webmaster Tools or Azure Bing Search keys. Credentials are stored exclusively in browser `localStorage` so zero secrets ever exist in source control, build artefacts or backend servers.
+Under **Integrations** (or **API Keys** in the header bar), users enter their own credentials for **Microsoft Bing Search API**, **seodata.dev API** (supporting Bearer keys or optional anonymous free-tier lookups) and **Google CrUX API**. All credentials are persisted exclusively in browser `localStorage` (`ps_api_keys_v1`) so zero secrets ever exist in source control, build artefacts or backend servers.
 
 ![API Keys and External Integrations](./docs/screenshots/05-api-keys-integrations.png)
 
@@ -140,10 +163,10 @@ The application runs an end-to-end processing pipeline built entirely in TypeScr
 [Heading-to-Copy Alignment Calculation]
         │
         ▼
-[Client-Side Bing Webmaster Tools API Correlation]
+[Client-Side Bing, seodata.dev & CrUX API Enrichment]
         │
         ▼
-[Overview / 3D Knowledge Graph / Data Table / Audit Report]
+[Overview / 3D Graph / Volume Table / UX Report / JSON Grid / Audit Report]
 ```
 
 ### 1. DOM Sanitisation and Boilerplate Stripping
@@ -222,14 +245,22 @@ Sections fall into three diagnostic bands:
 
 To expose latent semantic relationships, the text parser scans sentence boundaries for pairwise term co-occurrences. Whenever two distinct keywords appear within the same sentence, their co-occurrence edge weight increments, surfacing conceptual links inside the Knowledge Graph.
 
-### 7. Real-Time Microsoft Bing Webmaster Intelligence
+### 7. Real-Time Bing, seodata.dev and CrUX Field Intelligence
 
-On-page frequency alone does not measure search demand. The application enriches analysis telemetry with live search data via Microsoft Bing:
+On-page frequency alone does not measure demand or user experience. The application enriches analysis telemetry through stateless CORS proxy handlers whilst keeping credentials client-only:
 
-- **Client-Side Key Isolation**: Personal API keys reside exclusively in browser `localStorage` (`ps_api_keys_v1`) and are never persisted to backend logs, databases or repository secrets.
-- **Bing Webmaster Tools API Integration**: Connects to `https://ssl.bing.com/webmaster/api.svc/json/GetKeywordStats` to retrieve organic search query impressions across the Bing network.
-- **Azure Bing Search v7 Fallback**: Supports Azure Cognitive Services (`api.bing.microsoft.com/v7.0/search`) for index match counts.
-- **Explicit Source Citations**: Every search figure shown in tables, inspectors, summary tiles, reports and CSV exports is explicitly marked as `Source: Microsoft Bing API`.
+- **Client-Side Key Isolation**: Personal API keys for Bing (`ps_api_keys_v1.bing`), seodata.dev (`ps_api_keys_v1.seodata`) and Google CrUX (`ps_api_keys_v1.crux`) live strictly in browser `localStorage` and are never persisted to backend logs, databases or repository secrets.
+- **Bing Webmaster Tools & Azure Search**: Queries `https://ssl.bing.com/webmaster/api.svc/json/GetKeywordStats` for organic impressions or Azure Cognitive Services (`api.bing.microsoft.com/v7.0/search`), citing results as `Source: Microsoft Bing API`.
+- **seodata.dev API Integration**: Dispatches country-targeted lookups to `https://api.seodata.dev/v1/keyword` in throttled batches using Bearer token or anonymous free-tier access, returning monthly search volume, USD CPC and competition alongside Bing impressions with `Source: seodata.dev API`.
+- **Chrome UX Report (CrUX) v1 & History API**: Queries `records:queryRecord` and `records:queryHistoryRecord` (`collectionPeriodCount: 40`), stripping `form_factors` automatically when a specific device filter is active to satisfy CrUX API constraints and citing live telemetry as `Source: Google Chrome UX Report (CrUX) API`.
+
+### 8. Client-Side JSON Grid Engine
+
+Instead of relying on heavy UI framework tables for JSON inspection, [`src/lib/json-tools.ts`](./src/lib/json-tools.ts) and [`src/lib/json-grid.ts`](./src/lib/json-grid.ts) implement a zero-dependency recursive-descent lossless parser and DOM grid renderer:
+
+- **Lossless Precision**: Numbers exceeding `Number.MAX_SAFE_INTEGER` preserve exact lexical fidelity via `LosslessNumber`.
+- **Content-Aware Table Sizing**: `measureColumnSizing()` samples up to 100 rows per column and classifies each field as compact scalar (`jg-col-compact`), medium label (`jg-col-text`), wide text/URL (`jg-col-wide`) or nested container (`jg-col-nested`), pairing pixel bounds with horizontal table scrolling (`.jg-table-scroll`) so multi-column arrays stay scannable without crushing text into tall vertical strips.
+- **Formula-Safe Exports**: `toCsv()` neutralises spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) before generating UTF-8 BOM CSV files.
 
 ---
 
@@ -330,7 +361,7 @@ curl -X POST "https://your-domain.com/api/page-structure/analyze" \
 
 ### Search Volume Endpoint (`/api/keywords/volume`)
 
-Stateless CORS proxy that receives client-provided API keys on demand, queries Bing services and returns verified volume figures without server persistence.
+Stateless CORS proxy ([`src/lib/api-handler.ts`](./src/lib/api-handler.ts) and [`src/lib/seodata-handler.ts`](./src/lib/seodata-handler.ts)) that receives client-provided credentials on demand, dispatches to Microsoft Bing or seodata.dev based on `provider` and returns verified volume figures without server persistence.
 
 #### Fetching Bing Webmaster Impressions
 
@@ -346,18 +377,56 @@ curl -X POST "https://your-domain.com/api/keywords/volume" \
   }'
 ```
 
-#### JSON Response
+#### Fetching seodata.dev Monthly Volume, CPC and Competition
+
+```bash
+curl -X POST "https://your-domain.com/api/keywords/volume" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "batch",
+    "provider": "seodata",
+    "apiKey": "sd_live_YOUR_SEODATA_KEY",
+    "country": "gb",
+    "keywords": ["trail running shoes", "carbon plate racers"]
+  }'
+```
+
+#### JSON Response (`seodata` provider)
 
 ```json
 {
   "ok": true,
-  "serviceType": "webmaster",
-  "citation": "Source: Microsoft Bing Webmaster Tools API (GetKeywordStats)",
+  "country": "gb",
+  "citation": "Source: seodata.dev API",
   "results": {
-    "trail running shoes": 48200,
-    "carbon plate racers": 12400
+    "trail running shoes": {
+      "keyword": "trail running shoes",
+      "volume": 33100,
+      "cpc": 1.45,
+      "competition": 0.78,
+      "country": "gb"
+    }
   }
 }
+```
+
+---
+
+### Chrome UX Report Endpoint (`/api/crux`)
+
+Stateless proxy ([`src/lib/crux-handler.ts`](./src/lib/crux-handler.ts)) querying both CrUX v1 current 28-day field data and 40-week history using a client-supplied Google CrUX API key. Returns `canFallbackToOrigin: true` when a page-level URL returns `404`.
+
+```bash
+curl -X POST "https://your-domain.com/api/crux" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "action": "query",
+    "apiKey": "AIzaSyYOUR_GOOGLE_CRUX_KEY",
+    "target": "https://example.com/running-shoes-guide",
+    "scope": "url",
+    "formFactor": "PHONE",
+    "includeHistory": true
+  }'
 ```
 
 ---
@@ -454,11 +523,11 @@ You do not need Netlify, serverless deployment or external network access to bui
 
 1. Click **Load Test Data** in the left navigation sidebar (or **Load Test Data (Offline)** on the New Analysis view).
 2. Alternatively, append `?test=1` to your local URL (for example `http://localhost:5173/?test=1`) to load directly into the Overview dashboard on every refresh. You can also jump directly to specific screens during UI work via `&nav=graph`, `&nav=data`, `&nav=report` or `&nav=keys`.
-3. Modify [`src/lib/test-data.ts`](./src/lib/test-data.ts) directly to simulate custom heading structures, keyword tiers, clusters or audit warnings without issuing any HTTP requests.
+3. Modify [`src/lib/test-data.ts`](./src/lib/test-data.ts) directly to simulate custom heading structures, keyword tiers, clusters, audit warnings or synthetic Chrome UX Report metrics (`getTestCruxData()`) without issuing any HTTP requests.
 
 ### Running the Test Suite
 
-The test suite validates HTML parsing, multi-zone scoring, SSRF protection, client key storage and offline fixture integrity:
+The test suite validates HTML parsing, multi-zone scoring, SSRF protection, client key storage, CrUX/seodata proxies, JSON Grid View utilities and offline fixture integrity:
 
 ```bash
 npm test

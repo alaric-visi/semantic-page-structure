@@ -1,4 +1,5 @@
 import type { AnalysisResult } from './types';
+import type { CruxApiResponse } from './crux-service';
 
 /**
  * Rich, self-contained synthetic page analysis fixture for local frontend
@@ -1179,4 +1180,141 @@ export const TEST_ANALYSIS_DATA: AnalysisResult = {
  */
 export function getTestAnalysisData(): AnalysisResult {
   return JSON.parse(JSON.stringify(TEST_ANALYSIS_DATA)) as AnalysisResult;
+}
+
+/**
+ * Offline synthetic Chrome UX Report (CrUX) fixture matching TEST_ANALYSIS_DATA.
+ * Flagged `isTestFixture: true` so the UI clearly marks it as simulated local data.
+ */
+export const TEST_CRUX_DATA: CruxApiResponse = {
+  isTestFixture: true,
+  citation: 'Offline Test Fixture (Simulated CrUX Field Metrics)',
+  meta: {
+    scope: 'url',
+    requestedTarget: 'https://example.co.uk/guides/technical-seo-architecture',
+    formFactor: 'ALL',
+    queriedAt: '2026-12-14T02:45:00.000Z',
+  },
+  record: {
+    key: {
+      url: 'https://example.co.uk/guides/technical-seo-architecture',
+    },
+    collectionPeriod: {
+      firstDate: { year: 2026, month: 11, day: 15 },
+      lastDate: { year: 2026, month: 12, day: 12 },
+    },
+    metrics: {
+      largest_contentful_paint: {
+        percentiles: { p75: 2240 },
+        histogram: [
+          { start: 0, end: 2500, density: 0.79 },
+          { start: 2500, end: 4000, density: 0.14 },
+          { start: 4000, density: 0.07 },
+        ],
+      },
+      interaction_to_next_paint: {
+        percentiles: { p75: 148 },
+        histogram: [
+          { start: 0, end: 200, density: 0.84 },
+          { start: 200, end: 500, density: 0.11 },
+          { start: 500, density: 0.05 },
+        ],
+      },
+      cumulative_layout_shift: {
+        percentiles: { p75: 0.064 },
+        histogram: [
+          { start: 0, end: 0.1, density: 0.88 },
+          { start: 0.1, end: 0.25, density: 0.08 },
+          { start: 0.25, density: 0.04 },
+        ],
+      },
+      first_contentful_paint: {
+        percentiles: { p75: 1420 },
+        histogram: [
+          { start: 0, end: 1800, density: 0.82 },
+          { start: 1800, end: 3000, density: 0.13 },
+          { start: 3000, density: 0.05 },
+        ],
+      },
+      experimental_time_to_first_byte: {
+        percentiles: { p75: 620 },
+        histogram: [
+          { start: 0, end: 800, density: 0.81 },
+          { start: 800, end: 1800, density: 0.14 },
+          { start: 1800, density: 0.05 },
+        ],
+      },
+      round_trip_time: {
+        percentiles: { p75: 48 },
+        histogram: [
+          { start: 0, end: 75, density: 0.76 },
+          { start: 75, end: 275, density: 0.20 },
+          { start: 275, density: 0.04 },
+        ],
+      },
+      largest_contentful_paint_resource_type: {
+        fractions: { image: 0.74, text: 0.26 },
+      },
+      largest_contentful_paint_image_time_to_first_byte: {
+        percentiles: { p75: 590 },
+      },
+      largest_contentful_paint_image_resource_load_delay: {
+        percentiles: { p75: 410 },
+      },
+      largest_contentful_paint_image_resource_load_duration: {
+        percentiles: { p75: 920 },
+      },
+      largest_contentful_paint_image_element_render_delay: {
+        percentiles: { p75: 320 },
+      },
+      form_factors: {
+        fractions: { desktop: 0.56, phone: 0.41, tablet: 0.03 },
+      },
+      navigation_types: {
+        fractions: {
+          navigate: 0.72,
+          back_forward: 0.14,
+          reload: 0.09,
+          restore: 0.05,
+        },
+      },
+    },
+  },
+  history: {
+    collectionPeriods: [
+      { firstDate: { year: 2026, month: 9, day: 20 }, lastDate: { year: 2026, month: 10, day: 17 } },
+      { firstDate: { year: 2026, month: 9, day: 27 }, lastDate: { year: 2026, month: 10, day: 24 } },
+      { firstDate: { year: 2026, month: 10, day: 4 }, lastDate: { year: 2026, month: 10, day: 31 } },
+      { firstDate: { year: 2026, month: 10, day: 11 }, lastDate: { year: 2026, month: 11, day: 7 } },
+      { firstDate: { year: 2026, month: 10, day: 18 }, lastDate: { year: 2026, month: 11, day: 14 } },
+      { firstDate: { year: 2026, month: 10, day: 25 }, lastDate: { year: 2026, month: 11, day: 21 } },
+      { firstDate: { year: 2026, month: 11, day: 1 }, lastDate: { year: 2026, month: 11, day: 28 } },
+      { firstDate: { year: 2026, month: 11, day: 8 }, lastDate: { year: 2026, month: 12, day: 5 } },
+      { firstDate: { year: 2026, month: 11, day: 15 }, lastDate: { year: 2026, month: 12, day: 12 } },
+    ],
+    metrics: {
+      largest_contentful_paint: {
+        percentilesTimeseries: { p75s: [2680, 2610, 2540, 2490, 2410, 2380, 2320, 2290, 2240] },
+      },
+      interaction_to_next_paint: {
+        percentilesTimeseries: { p75s: [192, 185, 179, 172, 168, 160, 155, 151, 148] },
+      },
+      cumulative_layout_shift: {
+        percentilesTimeseries: { p75s: [0.092, 0.088, 0.084, 0.079, 0.075, 0.071, 0.068, 0.066, 0.064] },
+      },
+      first_contentful_paint: {
+        percentilesTimeseries: { p75s: [1640, 1610, 1580, 1540, 1510, 1480, 1460, 1440, 1420] },
+      },
+      experimental_time_to_first_byte: {
+        percentilesTimeseries: { p75s: [710, 695, 680, 670, 660, 645, 635, 628, 620] },
+      },
+      round_trip_time: {
+        percentilesTimeseries: { p75s: [56, 54, 53, 52, 51, 50, 49, 49, 48] },
+      },
+    },
+  },
+};
+
+export function getTestCruxData(): CruxApiResponse {
+  return JSON.parse(JSON.stringify(TEST_CRUX_DATA)) as CruxApiResponse;
 }

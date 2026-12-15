@@ -11,11 +11,55 @@ import {
   getBingConfig,
   saveBingConfig,
   removeBingConfig,
+  getCruxConfig,
+  saveCruxConfig,
+  removeCruxConfig,
+  getSeodataConfig,
+  saveSeodataConfig,
+  removeSeodataConfig,
   clearAllApiKeys,
   type BingApiConfig,
+  type CruxApiConfig,
+  type SeodataApiConfig,
 } from './lib/api-keys';
 import { testBingKey, fetchKeywordVolumeBatch } from './lib/bing-service';
-import { getTestAnalysisData } from './lib/test-data';
+import {
+  testSeodataKey,
+  fetchSeodataVolumeBatch,
+} from './lib/seodata-service';
+import {
+  CRUX_METRICS,
+  buildCruxMarkdown,
+  fetchCruxReport,
+  formatCruxDate,
+  getCwvVerdict,
+  normalizeCruxInputUrl,
+  renderCruxComparisonHtml,
+  renderCruxFractionStripHtml,
+  renderCruxLcpBreakdownHtml,
+  renderCruxMetricCardHtml,
+  testCruxKey,
+  type CruxApiResponse,
+  type CruxFormFactor,
+  type CruxScope,
+  type CruxViewMode,
+} from './lib/crux-service';
+import { getTestAnalysisData, getTestCruxData } from './lib/test-data';
+import { JSONGrid } from './lib/json-grid';
+import {
+  findMatches,
+  formatPath,
+  getAtPath,
+  isContainer,
+  primitiveText,
+  stringifyJson,
+  toCsv as jgToCsv,
+  type JsonArray,
+  type JsonPath,
+  type JsonValue,
+  type PathFormat,
+  type SearchMatch,
+} from './lib/json-tools';
 
 interface ClientKeyword extends KeywordEntry {
   _inHeadings: number[];
@@ -120,6 +164,12 @@ function initStudio(): void {
     limit: number;
     cooc: boolean;
     allLabels: boolean;
+    textFormat: 'text' | 'json';
+    jsonViewMode: 'raw' | 'grid';
+    jgPathFormat: PathFormat;
+    jgSelectedPath: JsonPath | null;
+    jgMatches: SearchMatch[];
+    jgMatchIdx: number;
     sort: { key: string; dir: 1 | -1 };
     filter: string;
     tier: string;
@@ -132,6 +182,17 @@ function initStudio(): void {
       links: GraphLink[];
       onHighlight?: () => void;
     } | null;
+    cruxMode: CruxViewMode;
+    cruxScope: CruxScope;
+    cruxDevice: CruxFormFactor;
+    cruxLoading: boolean;
+    cruxData: CruxApiResponse | null;
+    cruxCompare: {
+      labelA: string;
+      labelB: string;
+      resA: CruxApiResponse;
+      resB: CruxApiResponse;
+    } | null;
   } = {
     data: null,
     kwById: {},
@@ -141,6 +202,12 @@ function initStudio(): void {
     limit: 50,
     cooc: false,
     allLabels: false,
+    textFormat: 'text',
+    jsonViewMode: 'raw',
+    jgPathFormat: 'js',
+    jgSelectedPath: null,
+    jgMatches: [],
+    jgMatchIdx: -1,
     sort: { key: 'relevance', dir: -1 },
     filter: '',
     tier: 'all',
@@ -148,6 +215,12 @@ function initStudio(): void {
     selected: null,
     zoom: null,
     _graph: null,
+    cruxMode: 'single',
+    cruxScope: getCruxConfig()?.defaultScope || 'url',
+    cruxDevice: getCruxConfig()?.defaultDevice || '',
+    cruxLoading: false,
+    cruxData: null,
+    cruxCompare: null,
   };
 
   // ------------------------------------------------------------------ Unified Navigation & Fullscreen
@@ -158,15 +231,17 @@ function initStudio(): void {
     | 'data'
     | 'text'
     | 'report'
+    | 'ux'
     | 'keys';
 
   const NAV_TITLES: Record<NavRoute, string> = {
     analyze: 'New Analysis',
     overview: 'Overview',
     graph: 'Knowledge Graph',
-    data: 'Keywords & Bing',
+    data: 'Keywords & Volume',
     text: 'Text Outline',
     report: 'Audit Report',
+    ux: 'UX Report (CrUX)',
     keys: 'Integrations',
   };
 
@@ -175,7 +250,6 @@ function initStudio(): void {
   const pageApiKeys = $('#page-api-keys');
   const topbarTitleEl = $('#topbar-title');
   const btnMobileMenu = $<HTMLButtonElement>('#btn-mobile-menu');
-  const btnSidebarNewScan = $<HTMLButtonElement>('#btn-sidebar-new-scan');
   const btnTopbarAnalyze = $<HTMLButtonElement>('#btn-topbar-analyze');
 
   const graphPanelEl = $('#p-graph');
@@ -219,6 +293,8 @@ function initStudio(): void {
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
       syncBingFormFromStorage();
+      syncCruxFormFromStorage();
+      syncSeodataFormFromStorage();
       if (window.location.hash !== '#api-keys') {
         window.location.hash = 'api-keys';
       }
@@ -244,6 +320,8 @@ function initStudio(): void {
         );
         if (target === 'graph' && state.data) {
           requestAnimationFrame(() => renderGraph());
+        } else if (target === 'ux') {
+          renderCruxReport();
         }
       }
     }
@@ -277,7 +355,6 @@ function initStudio(): void {
     setActiveNav('analyze');
     setTimeout(() => $<HTMLInputElement>('#url')?.focus(), 40);
   };
-  btnSidebarNewScan?.addEventListener('click', openAnalyzeFocus);
   btnTopbarAnalyze?.addEventListener('click', openAnalyzeFocus);
 
   graphFullscreenBtn?.addEventListener('click', () => {
@@ -323,26 +400,99 @@ function initStudio(): void {
   const bingCardStatus = $('#bingCardStatus');
   const btnClearAllKeys = $<HTMLButtonElement>('#btnClearAllKeys');
 
+  // Form elements inside Google CrUX API card
+  const cruxApiKeyInput = $<HTMLInputElement>('#cruxApiKeyInput');
+  const btnToggleCruxKeyVis = $<HTMLButtonElement>('#btnToggleCruxKeyVis');
+  const btnClearCruxKeyInput = $<HTMLButtonElement>('#btnClearCruxKeyInput');
+  const cruxDefaultScope = $<HTMLSelectElement>('#cruxDefaultScope');
+  const cruxDefaultDevice = $<HTMLSelectElement>('#cruxDefaultDevice');
+  const cruxAutoFetchCheck = $<HTMLInputElement>('#cruxAutoFetchCheck');
+  const btnSaveCruxKey = $<HTMLButtonElement>('#btnSaveCruxKey');
+  const btnTestCruxKey = $<HTMLButtonElement>('#btnTestCruxKey');
+  const btnRemoveCruxKey = $<HTMLButtonElement>('#btnRemoveCruxKey');
+  const cruxTestFeedback = $('#cruxTestFeedback');
+  const cruxCardStatus = $('#cruxCardStatus');
+
+  // Form elements inside seodata.dev API card
+  const seodataApiKeyInput = $<HTMLInputElement>('#seodataApiKeyInput');
+  const btnToggleSeodataKeyVis = $<HTMLButtonElement>('#btnToggleSeodataKeyVis');
+  const btnClearSeodataKeyInput = $<HTMLButtonElement>('#btnClearSeodataKeyInput');
+  const seodataCountry = $<HTMLSelectElement>('#seodataCountry');
+  const seodataCustomEndpointInput = $<HTMLInputElement>('#seodataCustomEndpointInput');
+  const seodataAutoFetchCheck = $<HTMLInputElement>('#seodataAutoFetchCheck');
+  const seodataAnonymousCheck = $<HTMLInputElement>('#seodataAnonymousCheck');
+  const btnSaveSeodataKey = $<HTMLButtonElement>('#btnSaveSeodataKey');
+  const btnTestSeodataKey = $<HTMLButtonElement>('#btnTestSeodataKey');
+  const btnRemoveSeodataKey = $<HTMLButtonElement>('#btnRemoveSeodataKey');
+  const seodataTestFeedback = $('#seodataTestFeedback');
+  const seodataCardStatus = $('#seodataCardStatus');
+
+  // UX Report (CrUX) view controls
+  const cruxTargetA = $<HTMLInputElement>('#cruxTargetA');
+  const cruxTargetB = $<HTMLInputElement>('#cruxTargetB');
+  const cruxScopeSel = $<HTMLSelectElement>('#cruxScopeSel');
+  const cruxDeviceSel = $<HTMLSelectElement>('#cruxDeviceSel');
+  const btnRunCrux = $<HTMLButtonElement>('#btnRunCrux');
+  const btnCruxCopyMd = $<HTMLButtonElement>('#btnCruxCopyMd');
+  const btnCruxDownloadJson = $<HTMLButtonElement>('#btnCruxDownloadJson');
+  const cruxReportContainer = $('#cruxReportContainer');
+
+  if (cruxScopeSel) cruxScopeSel.value = state.cruxScope;
+  if (cruxDeviceSel) cruxDeviceSel.value = state.cruxDevice;
+
   function updateKeyIndicator(): void {
     const bing = getBingConfig();
-    const hasKey = Boolean(bing?.key);
+    const crux = getCruxConfig();
+    const seodata = getSeodataConfig();
+    const hasBing = Boolean(bing?.key);
+    const hasCrux = Boolean(crux?.key);
+    const hasSeodata = Boolean(seodata);
+    const hasKey = hasBing || hasCrux || hasSeodata;
+
     headerKeyDot?.classList.toggle('dot-active', hasKey);
     sidebarKeyDot?.classList.toggle('dot-active', hasKey);
+
+    const activeShort: string[] = [];
+    if (hasBing) activeShort.push('Bing');
+    if (hasSeodata) activeShort.push('Seodata');
+    if (hasCrux) activeShort.push('CrUX');
+
     if (headerKeyBadge) {
-      headerKeyBadge.textContent = hasKey ? 'Bing Active' : 'Setup';
+      headerKeyBadge.textContent =
+        activeShort.length === 0
+          ? 'Setup'
+          : activeShort.length === 1
+            ? `${activeShort[0]} Active`
+            : activeShort.length === 2
+              ? `${activeShort[0]} + ${activeShort[1]}`
+              : `${activeShort.length} APIs Active`;
       headerKeyBadge.classList.toggle('is-connected', hasKey);
     }
+
+    const activeNames: string[] = [];
+    if (hasBing) activeNames.push(`Bing (${bing?.serviceType || 'webmaster'})`);
+    if (hasSeodata) {
+      activeNames.push(
+        `seodata.dev (${seodata?.key ? 'Bearer Key' : 'Anonymous Free'})`
+      );
+    }
+    if (hasCrux) activeNames.push('Google CrUX API');
     headerKeyDot?.setAttribute(
       'title',
-      hasKey
-        ? `Bing API key configured (${bing?.serviceType || 'webmaster'})`
-        : 'No API keys set'
+      activeNames.length ? activeNames.join(' · ') : 'No API keys set'
     );
+
     const fetchBtn = $<HTMLButtonElement>('#btnFetchBingVol');
     if (fetchBtn) {
-      fetchBtn.title = hasKey
+      fetchBtn.title = hasBing
         ? 'Fetch real keyword search volume from Bing API'
         : 'Connect Bing API key to fetch real volume';
+    }
+    const fetchSeodataBtn = $<HTMLButtonElement>('#btnFetchSeodataVol');
+    if (fetchSeodataBtn) {
+      fetchSeodataBtn.title = hasSeodata
+        ? 'Fetch keyword volume, CPC & competition from seodata.dev API'
+        : 'Configure seodata.dev API in Integrations to fetch keyword volume';
     }
   }
 
@@ -544,10 +694,361 @@ function initStudio(): void {
     }
   });
 
+  function updateCruxCardStatus(
+    status: 'connected' | 'inactive' | 'testing' | 'error',
+    text?: string
+  ): void {
+    if (!cruxCardStatus) return;
+    const dot = cruxCardStatus.querySelector('.status-dot');
+    const label = cruxCardStatus.querySelector('.status-label');
+    if (dot) {
+      dot.className = `status-dot ${
+        status === 'connected'
+          ? 'dot-active'
+          : status === 'testing'
+            ? 'dot-testing'
+            : 'dot-inactive'
+      }`;
+    }
+    if (label) {
+      label.textContent =
+        text ||
+        (status === 'connected'
+          ? 'Connected & Ready'
+          : status === 'testing'
+            ? 'Testing connection…'
+            : status === 'error'
+              ? 'Key error'
+              : 'Not configured');
+    }
+  }
+
+  function syncCruxFormFromStorage(): void {
+    const crux = getCruxConfig();
+    if (cruxApiKeyInput) cruxApiKeyInput.value = crux?.key || '';
+    if (cruxDefaultScope) cruxDefaultScope.value = crux?.defaultScope || 'url';
+    if (cruxDefaultDevice) {
+      cruxDefaultDevice.value = crux?.defaultDevice || '';
+    }
+    if (cruxAutoFetchCheck) {
+      cruxAutoFetchCheck.checked = crux?.autoFetch !== false;
+    }
+    updateCruxCardStatus(crux?.key ? 'connected' : 'inactive');
+    if (cruxTestFeedback) {
+      cruxTestFeedback.hidden = true;
+      cruxTestFeedback.className = 'api-test-feedback';
+      cruxTestFeedback.textContent = '';
+    }
+  }
+
+  btnToggleCruxKeyVis?.addEventListener('click', () => {
+    if (!cruxApiKeyInput) return;
+    const isPass = cruxApiKeyInput.type === 'password';
+    cruxApiKeyInput.type = isPass ? 'text' : 'password';
+    btnToggleCruxKeyVis.setAttribute(
+      'title',
+      isPass ? 'Hide key' : 'Show key'
+    );
+  });
+
+  btnClearCruxKeyInput?.addEventListener('click', () => {
+    if (cruxApiKeyInput) {
+      cruxApiKeyInput.value = '';
+      cruxApiKeyInput.focus();
+    }
+  });
+
+  btnSaveCruxKey?.addEventListener('click', () => {
+    const key = cruxApiKeyInput?.value.trim() || '';
+    if (!key) {
+      removeCruxConfig();
+      updateCruxCardStatus('inactive', 'Not configured');
+      updateKeyIndicator();
+      if (cruxTestFeedback) {
+        cruxTestFeedback.hidden = false;
+        cruxTestFeedback.className = 'api-test-feedback is-error';
+        cruxTestFeedback.textContent = 'Google CrUX API key cleared.';
+      }
+      return;
+    }
+
+    const cfg: Partial<CruxApiConfig> = {
+      key,
+      defaultScope: (cruxDefaultScope?.value as CruxScope) || 'url',
+      defaultDevice: (cruxDefaultDevice?.value as CruxFormFactor) || '',
+      autoFetch: cruxAutoFetchCheck?.checked ?? true,
+    };
+    saveCruxConfig(cfg);
+    state.cruxScope = cfg.defaultScope || 'url';
+    state.cruxDevice = cfg.defaultDevice || '';
+    if (cruxScopeSel) cruxScopeSel.value = state.cruxScope;
+    if (cruxDeviceSel) cruxDeviceSel.value = state.cruxDevice;
+    updateCruxCardStatus('connected', 'Saved & Ready');
+    updateKeyIndicator();
+
+    if (cruxTestFeedback) {
+      cruxTestFeedback.hidden = false;
+      cruxTestFeedback.className = 'api-test-feedback is-success';
+      cruxTestFeedback.textContent =
+        '✓ Google CrUX API key saved in browser storage. Real field vitals will be cited as Source: Google Chrome UX Report (CrUX) API.';
+    }
+  });
+
+  btnTestCruxKey?.addEventListener('click', async () => {
+    const key = cruxApiKeyInput?.value.trim() || '';
+    if (!key) {
+      if (cruxTestFeedback) {
+        cruxTestFeedback.hidden = false;
+        cruxTestFeedback.className = 'api-test-feedback is-error';
+        cruxTestFeedback.textContent = 'Please enter a Google CrUX API key to test.';
+      }
+      return;
+    }
+
+    const cfg: CruxApiConfig = {
+      key,
+      defaultScope: (cruxDefaultScope?.value as CruxScope) || 'url',
+      defaultDevice: (cruxDefaultDevice?.value as CruxFormFactor) || '',
+      autoFetch: cruxAutoFetchCheck?.checked ?? true,
+    };
+
+    updateCruxCardStatus('testing');
+    if (btnTestCruxKey) btnTestCruxKey.disabled = true;
+    if (cruxTestFeedback) {
+      cruxTestFeedback.hidden = false;
+      cruxTestFeedback.className = 'api-test-feedback is-loading';
+      cruxTestFeedback.textContent = 'Querying Google Chrome UX Report API (web.dev test)…';
+    }
+
+    try {
+      const res = await testCruxKey(cfg);
+      if (res.ok) {
+        updateCruxCardStatus('connected', 'Verified & Working');
+        saveCruxConfig({ ...cfg, isValid: true });
+        updateKeyIndicator();
+        if (cruxTestFeedback) {
+          cruxTestFeedback.className = 'api-test-feedback is-success';
+          const lcpText =
+            res.lcpMs != null
+              ? ` Sample p75 LCP (web.dev): ${(res.lcpMs / 1000).toFixed(2)} s.`
+              : '';
+          cruxTestFeedback.textContent = `✓ ${res.message} (latency ${res.latencyMs ?? 0}ms).${lcpText}`;
+        }
+      } else {
+        updateCruxCardStatus('error', 'Connection failed');
+        if (cruxTestFeedback) {
+          cruxTestFeedback.className = 'api-test-feedback is-error';
+          cruxTestFeedback.textContent = `✗ ${res.message}`;
+        }
+      }
+    } finally {
+      if (btnTestCruxKey) btnTestCruxKey.disabled = false;
+    }
+  });
+
+  btnRemoveCruxKey?.addEventListener('click', () => {
+    removeCruxConfig();
+    if (cruxApiKeyInput) cruxApiKeyInput.value = '';
+    updateCruxCardStatus('inactive');
+    updateKeyIndicator();
+    if (cruxTestFeedback) {
+      cruxTestFeedback.hidden = false;
+      cruxTestFeedback.className = 'api-test-feedback';
+      cruxTestFeedback.textContent =
+        'Google CrUX API key removed from browser storage.';
+    }
+  });
+
+  function updateSeodataCardStatus(
+    status: 'connected' | 'inactive' | 'testing' | 'error',
+    text?: string
+  ): void {
+    if (!seodataCardStatus) return;
+    const dot = seodataCardStatus.querySelector('.status-dot');
+    const label = seodataCardStatus.querySelector('.status-label');
+    if (dot) {
+      dot.className = `status-dot ${
+        status === 'connected'
+          ? 'dot-active'
+          : status === 'testing'
+            ? 'dot-testing'
+            : 'dot-inactive'
+      }`;
+    }
+    if (label) {
+      label.textContent =
+        text ||
+        (status === 'connected'
+          ? 'Connected & Ready'
+          : status === 'testing'
+            ? 'Testing connection…'
+            : status === 'error'
+              ? 'Connection error'
+              : 'Not configured');
+    }
+  }
+
+  function syncSeodataFormFromStorage(): void {
+    const sd = getSeodataConfig();
+    if (seodataApiKeyInput) seodataApiKeyInput.value = sd?.key || '';
+    if (seodataCountry) seodataCountry.value = sd?.country || 'us';
+    if (seodataCustomEndpointInput) {
+      seodataCustomEndpointInput.value = sd?.customEndpoint || '';
+    }
+    if (seodataAutoFetchCheck) {
+      seodataAutoFetchCheck.checked = sd?.autoFetch !== false;
+    }
+    if (seodataAnonymousCheck) {
+      seodataAnonymousCheck.checked = Boolean(sd?.useAnonymousFree);
+    }
+    updateSeodataCardStatus(
+      sd ? 'connected' : 'inactive',
+      sd
+        ? sd.key
+          ? 'Connected & Ready'
+          : 'Anonymous Free Tier Ready'
+        : undefined
+    );
+    if (seodataTestFeedback) {
+      seodataTestFeedback.hidden = true;
+      seodataTestFeedback.className = 'api-test-feedback';
+      seodataTestFeedback.textContent = '';
+    }
+  }
+
+  btnToggleSeodataKeyVis?.addEventListener('click', () => {
+    if (!seodataApiKeyInput) return;
+    const isPass = seodataApiKeyInput.type === 'password';
+    seodataApiKeyInput.type = isPass ? 'text' : 'password';
+    btnToggleSeodataKeyVis.setAttribute(
+      'title',
+      isPass ? 'Hide key' : 'Show key'
+    );
+  });
+
+  btnClearSeodataKeyInput?.addEventListener('click', () => {
+    if (seodataApiKeyInput) {
+      seodataApiKeyInput.value = '';
+      seodataApiKeyInput.focus();
+    }
+  });
+
+  btnSaveSeodataKey?.addEventListener('click', () => {
+    const key = seodataApiKeyInput?.value.trim() || '';
+    const useAnonymousFree = seodataAnonymousCheck?.checked ?? false;
+    if (!key && !useAnonymousFree) {
+      removeSeodataConfig();
+      updateSeodataCardStatus('inactive', 'Not configured');
+      updateKeyIndicator();
+      if (seodataTestFeedback) {
+        seodataTestFeedback.hidden = false;
+        seodataTestFeedback.className = 'api-test-feedback is-error';
+        seodataTestFeedback.textContent =
+          'seodata.dev configuration cleared (enter a Bearer key or enable anonymous free tier).';
+      }
+      return;
+    }
+
+    const cfg: Partial<SeodataApiConfig> = {
+      key,
+      country: seodataCountry?.value || 'us',
+      customEndpoint: seodataCustomEndpointInput?.value.trim(),
+      autoFetch: seodataAutoFetchCheck?.checked ?? true,
+      useAnonymousFree,
+    };
+    saveSeodataConfig(cfg);
+    updateSeodataCardStatus(
+      'connected',
+      key ? 'Saved & Connected' : 'Anonymous Tier Enabled'
+    );
+    updateKeyIndicator();
+
+    if (seodataTestFeedback) {
+      seodataTestFeedback.hidden = false;
+      seodataTestFeedback.className = 'api-test-feedback is-success';
+      seodataTestFeedback.textContent = key
+        ? '✓ seodata.dev API key saved locally. Search volumes will be displayed beside Bing volume and cited as Source: seodata.dev API.'
+        : '✓ seodata.dev free anonymous mode saved. Volumes will display beside Bing volume and cite Source: seodata.dev API.';
+    }
+  });
+
+  btnTestSeodataKey?.addEventListener('click', async () => {
+    const key = seodataApiKeyInput?.value.trim() || '';
+    const useAnonymousFree = seodataAnonymousCheck?.checked ?? false;
+    if (!key && !useAnonymousFree) {
+      if (seodataTestFeedback) {
+        seodataTestFeedback.hidden = false;
+        seodataTestFeedback.className = 'api-test-feedback is-error';
+        seodataTestFeedback.textContent =
+          'Please enter a seodata.dev API key or enable the anonymous free tier checkbox.';
+      }
+      return;
+    }
+
+    const cfg: SeodataApiConfig = {
+      key,
+      country: seodataCountry?.value || 'us',
+      customEndpoint: seodataCustomEndpointInput?.value.trim(),
+      autoFetch: seodataAutoFetchCheck?.checked ?? true,
+      useAnonymousFree,
+    };
+
+    updateSeodataCardStatus('testing');
+    if (btnTestSeodataKey) btnTestSeodataKey.disabled = true;
+    if (seodataTestFeedback) {
+      seodataTestFeedback.hidden = false;
+      seodataTestFeedback.className = 'api-test-feedback is-loading';
+      seodataTestFeedback.textContent = 'Connecting to api.seodata.dev…';
+    }
+
+    try {
+      const res = await testSeodataKey(cfg);
+      if (res.ok) {
+        updateSeodataCardStatus('connected', 'Verified & Working');
+        saveSeodataConfig({ ...cfg, isValid: true });
+        updateKeyIndicator();
+        if (seodataTestFeedback) {
+          seodataTestFeedback.className = 'api-test-feedback is-success';
+          const volTxt =
+            res.sampleVolume != null
+              ? ` Sample query ("seo"): ${fmt(res.sampleVolume)}/mo`
+              : '';
+          const cpcTxt =
+            res.sampleCpc != null ? ` · $${res.sampleCpc.toFixed(2)} CPC` : '';
+          seodataTestFeedback.textContent = `✓ ${res.message} (latency ${res.latencyMs ?? 0}ms).${volTxt}${cpcTxt}`;
+        }
+      } else {
+        updateSeodataCardStatus('error', 'Connection failed');
+        if (seodataTestFeedback) {
+          seodataTestFeedback.className = 'api-test-feedback is-error';
+          seodataTestFeedback.textContent = `✗ ${res.message}`;
+        }
+      }
+    } finally {
+      if (btnTestSeodataKey) btnTestSeodataKey.disabled = false;
+    }
+  });
+
+  btnRemoveSeodataKey?.addEventListener('click', () => {
+    removeSeodataConfig();
+    if (seodataApiKeyInput) seodataApiKeyInput.value = '';
+    if (seodataAnonymousCheck) seodataAnonymousCheck.checked = false;
+    updateSeodataCardStatus('inactive');
+    updateKeyIndicator();
+    if (seodataTestFeedback) {
+      seodataTestFeedback.hidden = false;
+      seodataTestFeedback.className = 'api-test-feedback';
+      seodataTestFeedback.textContent =
+        'seodata.dev configuration removed from browser storage.';
+    }
+  });
+
   btnClearAllKeys?.addEventListener('click', () => {
     if (confirm('Clear all stored API keys from this browser?')) {
       clearAllApiKeys();
       syncBingFormFromStorage();
+      syncCruxFormFromStorage();
+      syncSeodataFormFromStorage();
       updateKeyIndicator();
     }
   });
@@ -565,7 +1066,7 @@ function initStudio(): void {
     }
 
     const target = (e.target as HTMLElement).closest<HTMLElement>(
-      '[data-action="open-keys"], .btn-table-key-link:not(#btnDetailFetchThisKw)'
+      '[data-action="open-keys"], .btn-table-key-link:not([id^="btnDetailFetch"]):not([id^="btnOverviewFetch"])'
     );
     if (target) {
       e.preventDefault();
@@ -613,6 +1114,61 @@ function initStudio(): void {
           .catch(() => {
             fetchBtn.disabled = false;
             fetchBtn.innerHTML = origHtml;
+          });
+      }
+      return;
+    }
+
+    const fetchSeodataBtn = (e.target as HTMLElement).closest<HTMLButtonElement>(
+      '[data-action="fetch-one-seodata"]'
+    );
+    if (fetchSeodataBtn) {
+      e.preventDefault();
+      const kw = fetchSeodataBtn.dataset.kw;
+      const id = fetchSeodataBtn.dataset.id;
+      const seodata = getSeodataConfig();
+      if (!seodata) {
+        openApiKeysPage();
+        return;
+      }
+      if (kw) {
+        fetchSeodataBtn.disabled = true;
+        const origHtml = fetchSeodataBtn.innerHTML;
+        fetchSeodataBtn.innerHTML = `<span class="muted small">…</span> <span class="tag-seodata">seodata</span>`;
+        fetchSeodataVolumeBatch([kw], seodata)
+          .then(({ metrics }) => {
+            const m = metrics[kw];
+            if (m && m.volume != null && state.data) {
+              const k = state.data.keywords.find(
+                (x) => x.keyword === kw || x.id === id
+              );
+              if (k) {
+                k.seodata_volume = m.volume;
+                k.seodata_cpc = m.cpc ?? null;
+                k.seodata_competition = m.competition ?? null;
+                k.seodata_country = m.country ?? null;
+              }
+              if (id && state.kwById[id]) {
+                state.kwById[id].seodata_volume = m.volume;
+                state.kwById[id].seodata_cpc = m.cpc ?? null;
+                state.kwById[id].seodata_competition = m.competition ?? null;
+                state.kwById[id].seodata_country = m.country ?? null;
+              }
+              renderTable();
+              renderSummary();
+              renderReport();
+              if (state.selected) {
+                const selNode = state.kwById[state.selected];
+                if (selNode) renderDetail({ type: 'kw', ref: selNode });
+              }
+            } else {
+              fetchSeodataBtn.disabled = false;
+              fetchSeodataBtn.innerHTML = origHtml;
+            }
+          })
+          .catch(() => {
+            fetchSeodataBtn.disabled = false;
+            fetchSeodataBtn.innerHTML = origHtml;
           });
       }
       return;
@@ -807,6 +1363,19 @@ function initStudio(): void {
     renderText();
     renderReport();
 
+    if (cruxTargetA) {
+      cruxTargetA.value = /^https?:\/\//i.test(d.url) ? d.url : '';
+    }
+    state.cruxCompare = null;
+    if (skipAutoFetch) {
+      state.cruxData = getTestCruxData();
+      state.cruxLoading = false;
+    } else {
+      state.cruxData = null;
+      state.cruxLoading = false;
+    }
+    renderCruxReport();
+
     if (rootEl?.getAttribute('data-active-page') !== 'keys') {
       setActiveNav('overview');
     }
@@ -816,6 +1385,25 @@ function initStudio(): void {
       setTimeout(() => {
         triggerFetchBingVolume(true);
       }, 300);
+    }
+
+    const seodata = getSeodataConfig();
+    if (!skipAutoFetch && seodata && seodata.autoFetch !== false) {
+      setTimeout(() => {
+        triggerFetchSeodataVolume(true);
+      }, 380);
+    }
+
+    const crux = getCruxConfig();
+    if (
+      !skipAutoFetch &&
+      crux?.key &&
+      crux?.autoFetch !== false &&
+      /^https?:\/\//i.test(d.url)
+    ) {
+      setTimeout(() => {
+        runCruxAnalysis();
+      }, 450);
     }
   }
 
@@ -972,7 +1560,9 @@ function initStudio(): void {
 
     const mainKw = d.main_topic?.id ? state.kwById[d.main_topic.id] : d.keywords[0];
     const mainKwVol = mainKw?.search_volume ?? null;
+    const mainKwSeodataVol = mainKw?.seodata_volume ?? null;
     const bingCfg = getBingConfig();
+    const seodataCfg = getSeodataConfig();
 
     const statusHeadline =
       avgAlign >= 75
@@ -1063,6 +1653,30 @@ function initStudio(): void {
           ? `<button type="button" class="btn-table-key-link" id="btnOverviewFetchBing">Fetch from Bing</button>`
           : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect Bing API</button>`;
 
+    const seodataSummaryChip =
+      mainKwSeodataVol != null
+        ? `<span class="font-mono"><b>${fmt(mainKwSeodataVol)}</b>/mo</span> <span class="tag-seodata" title="Source: seodata.dev API">seodata</span>`
+        : seodataCfg
+          ? `<button type="button" class="btn-table-key-link" id="btnOverviewFetchSeodata">Fetch from Seodata</button>`
+          : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect Seodata API</button>`;
+
+    const cruxCfg = getCruxConfig();
+    const cruxVerdict = state.cruxData?.record
+      ? getCwvVerdict(state.cruxData.record.metrics)
+      : null;
+    const cruxLcpP75 = state.cruxData?.record?.metrics?.largest_contentful_paint?.percentiles?.p75;
+    const cruxLcpText =
+      cruxLcpP75 != null
+        ? `LCP ${(Number(cruxLcpP75) / 1000).toFixed(2)}s`
+        : '';
+    const cruxSummaryChip = state.cruxLoading
+      ? `<span class="muted small">Fetching CrUX…</span>`
+      : cruxVerdict
+        ? `<button type="button" class="btn-table-key-link" data-jump-nav="ux" title="${esc(state.cruxData?.citation || 'Source: Google Chrome UX Report (CrUX) API')}">${esc(cruxVerdict.label)}${cruxLcpText ? ` · ${cruxLcpText}` : ''}</button>`
+        : cruxCfg?.key
+          ? `<button type="button" class="btn-table-key-link" data-jump-nav="ux">Open UX Report →</button>`
+          : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect CrUX API</button>`;
+
     const overviewEl = $('#overview-content');
     if (overviewEl) {
       overviewEl.innerHTML = `
@@ -1131,8 +1745,29 @@ function initStudio(): void {
                     </div>
                     <div class="snapshot-sub">${pCount} Primary · ${sCount} Secondary signals</div>
                   </div>
+                  <div class="snapshot-bing-col" style="display:flex;flex-direction:column;align-items:flex-end;gap:4px">
+                    <div>${bingSummaryChip}</div>
+                    <div>${seodataSummaryChip}</div>
+                  </div>
+                </div>
+                <div class="snapshot-row">
+                  <div class="snapshot-meta">
+                    <div class="snapshot-title-line">
+                      <span class="status-dot-sm ${cruxVerdict?.status === 'passed' ? 'dot-good' : cruxVerdict?.status === 'failed' ? 'dot-amber' : 'dot-cyan'}"></span>
+                      <span class="snapshot-url">Field UX (Chrome UX Report)</span>
+                    </div>
+                    <div class="snapshot-sub">
+                      ${
+                        state.cruxData?.isTestFixture
+                          ? 'Synthetic test fixture · Connect CrUX API for live field vitals'
+                          : state.cruxData?.record
+                            ? '28-day real-user LCP, INP & CLS'
+                            : 'Connect Google CrUX key to audit field UX'
+                      }
+                    </div>
+                  </div>
                   <div class="snapshot-bing-col">
-                    ${bingSummaryChip}
+                    ${cruxSummaryChip}
                   </div>
                 </div>
               </div>
@@ -1196,6 +1831,9 @@ function initStudio(): void {
 
       $('#btnOverviewFetchBing')?.addEventListener('click', () => {
         triggerFetchBingVolume(false);
+      });
+      $('#btnOverviewFetchSeodata')?.addEventListener('click', () => {
+        triggerFetchSeodataVolume(false);
       });
     }
   }
@@ -3053,11 +3691,15 @@ function initStudio(): void {
     if (!tipEl) return;
     let h = `<b>${esc(n.label)}</b>`;
     if (n.type === 'kw' && n.ref) {
-      const volBadge =
+      const bingBadge =
         n.ref.search_volume != null
-          ? ` · <span class="tag-bing" title="Search volume from Bing">Bing: ${fmt(n.ref.search_volume)}</span>`
+          ? ` · <span class="tag-bing" title="Source: Microsoft Bing API">Bing: ${fmt(n.ref.search_volume)}</span>`
           : '';
-      h += `<br>Relevance ${n.ref.relevance} · ${esc(n.ref.tier)}${volBadge}<br>${n.ref.frequency}× in copy & headings · ${n.ref.section_count} sections`;
+      const seodataBadge =
+        n.ref.seodata_volume != null
+          ? ` · <span class="tag-seodata" title="Source: seodata.dev API">Seodata: ${fmt(n.ref.seodata_volume)}/mo</span>`
+          : '';
+      h += `<br>Relevance ${n.ref.relevance} · ${esc(n.ref.tier)}${bingBadge}${seodataBadge}<br>${n.ref.frequency}× in copy & headings · ${n.ref.section_count} sections`;
     } else if (n.type === 'cluster' && n.ref) {
       h += `<br>${n.ref.keywords.length} keywords · strength ${n.ref.strength}`;
     } else if (n.type === 'section' && n.ref) {
@@ -3113,7 +3755,7 @@ function initStudio(): void {
           .map(
             (k) =>
               `<div class="signal-row">
-                <div class="signal-row-top"><span>${esc(k.keyword)}</span><span>${k.search_volume != null ? `<span class="tag-bing" title="Search volume from Bing">Bing: ${fmt(k.search_volume)}</span> ` : ''}<span class="mono muted">${k.relevance}</span></span></div>
+                <div class="signal-row-top"><span>${esc(k.keyword)}</span><span>${k.search_volume != null ? `<span class="tag-bing" title="Source: Microsoft Bing API">Bing: ${fmt(k.search_volume)}</span> ` : ''}${k.seodata_volume != null ? `<span class="tag-seodata" title="Source: seodata.dev API">Seodata: ${fmt(k.seodata_volume)}</span> ` : ''}<span class="mono muted">${k.relevance}</span></span></div>
                 <div class="signal-bar-track"><div class="signal-bar-fill" style="width:${Math.max(4, k.relevance)}%"></div></div>
               </div>`
           )
@@ -3143,6 +3785,20 @@ function initStudio(): void {
             ? `<span class="muted">Awaiting fetch</span> · <button type="button" class="btn-table-key-link" id="btnDetailFetchThisKw">Fetch from Bing</button>`
             : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect Bing API</button>`;
 
+      const seodata = getSeodataConfig();
+      const seodataMetaParts: string[] = [];
+      if (k.seodata_cpc != null) seodataMetaParts.push(`$${k.seodata_cpc.toFixed(2)} CPC`);
+      if (k.seodata_competition != null) {
+        seodataMetaParts.push(`Comp ${Math.round(k.seodata_competition * 100)}%`);
+      }
+      if (k.seodata_country) seodataMetaParts.push(k.seodata_country.toUpperCase());
+      const seodataVolText =
+        k.seodata_volume != null
+          ? `<b>${fmt(k.seodata_volume)}</b>/mo <span class="tag-seodata" title="Source: seodata.dev API">seodata</span><div class="cite-meta">Source: seodata.dev API${seodataMetaParts.length ? ` · ${seodataMetaParts.join(' · ')}` : ''}</div>`
+          : seodata
+            ? `<span class="muted">Awaiting fetch</span> · <button type="button" class="btn-table-key-link" id="btnDetailFetchThisKwSeodata">Fetch from seodata.dev</button>`
+            : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect seodata.dev</button>`;
+
       el.innerHTML = `<div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
           ${gaugeRingSvg(k.relevance, String(Math.round(k.relevance)), 'g-det-kw')}
           <div style="min-width:0;flex:1">
@@ -3152,6 +3808,7 @@ function initStudio(): void {
         </div>
         <dl><dt>Relevance</dt><dd><b>${k.relevance}</b> / 100</dd>
         <dt>Bing Search Vol.</dt><dd>${volText}</dd>
+        <dt>Seodata Vol.</dt><dd>${seodataVolText}</dd>
         <dt>Frequency</dt><dd>${k.frequency} (${k.body_count} in body copy)</dd>
         <dt>Density</dt><dd>${k.density}%</dd><dt>Sections</dt><dd>${k.section_count}</dd>
         <dt>First seen</dt><dd>${k.first_position == null ? 'headings only' : k.first_position + '% into the copy'}</dd></dl>
@@ -3182,6 +3839,38 @@ function initStudio(): void {
           if (btn) btn.textContent = 'Fetch from Bing';
         }
       });
+
+      $('#btnDetailFetchThisKwSeodata')?.addEventListener('click', async () => {
+        const sd = getSeodataConfig();
+        if (!sd) return;
+        const btn = $<HTMLButtonElement>('#btnDetailFetchThisKwSeodata');
+        if (btn) btn.textContent = 'Fetching…';
+        try {
+          const { metrics } = await fetchSeodataVolumeBatch([k.keyword], sd);
+          const m = metrics[k.keyword];
+          if (m && m.volume != null) {
+            k.seodata_volume = m.volume;
+            k.seodata_cpc = m.cpc ?? null;
+            k.seodata_competition = m.competition ?? null;
+            k.seodata_country = m.country ?? null;
+            if (state.data) {
+              const found = state.data.keywords.find((x) => x.id === k.id);
+              if (found) {
+                found.seodata_volume = m.volume;
+                found.seodata_cpc = m.cpc ?? null;
+                found.seodata_competition = m.competition ?? null;
+                found.seodata_country = m.country ?? null;
+              }
+            }
+            renderDetail({ type: 'kw', ref: k });
+            renderTable();
+            renderSummary();
+            renderReport();
+          }
+        } finally {
+          if (btn) btn.textContent = 'Fetch from seodata.dev';
+        }
+      });
       return;
     }
 
@@ -3200,7 +3889,7 @@ function initStudio(): void {
           .map(
             (k) =>
               `<div class="signal-row">
-                <div class="signal-row-top"><span>${esc(k.keyword)}</span><span>${k.search_volume != null ? `<span class="tag-bing" title="Search volume from Bing">Bing: ${fmt(k.search_volume)}</span> ` : ''}<span class="mono muted">${k.relevance}</span></span></div>
+                <div class="signal-row-top"><span>${esc(k.keyword)}</span><span>${k.search_volume != null ? `<span class="tag-bing" title="Source: Microsoft Bing API">Bing: ${fmt(k.search_volume)}</span> ` : ''}${k.seodata_volume != null ? `<span class="tag-seodata" title="Source: seodata.dev API">Seodata: ${fmt(k.seodata_volume)}</span> ` : ''}<span class="mono muted">${k.relevance}</span></span></div>
                 <div class="signal-bar-track"><div class="signal-bar-fill" style="width:${Math.max(4, k.relevance)}%"></div></div>
               </div>`
           )
@@ -3237,6 +3926,7 @@ function initStudio(): void {
     ['rank', '#', 'num'],
     ['keyword', 'Keyword'],
     ['search_volume', 'Bing Search Vol.', 'num'],
+    ['seodata_volume', 'Seodata Vol.', 'num'],
     ['relevance', 'Relevance', 'num'],
     ['tier', 'Tier'],
     ['cluster', 'Cluster'],
@@ -3313,6 +4003,7 @@ function initStudio(): void {
 
       renderTable();
       renderSummary();
+      renderText();
       renderReport();
       if (state.selected) {
         const selNode = state.kwById[state.selected];
@@ -3340,6 +4031,103 @@ function initStudio(): void {
 
   btnFetchBingVol?.addEventListener('click', () => {
     triggerFetchBingVolume(false);
+  });
+
+  const btnFetchSeodataVol = $<HTMLButtonElement>('#btnFetchSeodataVol');
+  const seodataVolStatus = $('#seodataVolStatus');
+
+  async function triggerFetchSeodataVolume(silent = false): Promise<void> {
+    if (!state.data || !state.data.keywords.length) {
+      if (!silent) showErr('Analyze a page first before fetching keyword volumes.');
+      return;
+    }
+
+    const seodata = getSeodataConfig();
+    if (!seodata) {
+      if (!silent) {
+        openApiKeysPage();
+        if (seodataTestFeedback) {
+          seodataTestFeedback.hidden = false;
+          seodataTestFeedback.className = 'api-test-feedback is-loading';
+          seodataTestFeedback.textContent =
+            'Please configure your seodata.dev API key (or anonymous tier) to fetch search volume.';
+        }
+      }
+      return;
+    }
+
+    const keywordsToFetch = state.data.keywords
+      .slice(0, 25)
+      .map((k) => k.keyword);
+    if (!keywordsToFetch.length) return;
+
+    if (btnFetchSeodataVol) btnFetchSeodataVol.disabled = true;
+    if (seodataVolStatus) {
+      seodataVolStatus.hidden = false;
+      seodataVolStatus.textContent = `Fetching seodata.dev (0/${keywordsToFetch.length})…`;
+    }
+
+    try {
+      const { metrics, warning } = await fetchSeodataVolumeBatch(
+        keywordsToFetch,
+        seodata,
+        (done, total) => {
+          if (seodataVolStatus) {
+            seodataVolStatus.textContent = `Fetching seodata.dev (${done}/${total})…`;
+          }
+        }
+      );
+
+      let updatedCount = 0;
+      state.data.keywords.forEach((k) => {
+        const m = metrics[k.keyword];
+        if (m && m.volume != null) {
+          k.seodata_volume = m.volume;
+          k.seodata_cpc = m.cpc ?? null;
+          k.seodata_competition = m.competition ?? null;
+          k.seodata_country = m.country ?? null;
+          if (state.kwById[k.id]) {
+            state.kwById[k.id].seodata_volume = m.volume;
+            state.kwById[k.id].seodata_cpc = m.cpc ?? null;
+            state.kwById[k.id].seodata_competition = m.competition ?? null;
+            state.kwById[k.id].seodata_country = m.country ?? null;
+          }
+          updatedCount++;
+        }
+      });
+
+      renderTable();
+      renderSummary();
+      renderText();
+      renderReport();
+      if (state.selected) {
+        const selNode = state.kwById[state.selected];
+        if (selNode) renderDetail({ type: 'kw', ref: selNode });
+      }
+
+      const banner = $('#seodataCitationBanner');
+      if (banner && updatedCount > 0) banner.hidden = false;
+
+      if (seodataVolStatus) {
+        seodataVolStatus.textContent = warning
+          ? `${updatedCount} loaded · ${warning}`
+          : `✓ ${updatedCount} keyword volumes cited from seodata.dev API`;
+        setTimeout(() => {
+          if (seodataVolStatus) seodataVolStatus.hidden = true;
+        }, 5000);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (seodataVolStatus) {
+        seodataVolStatus.textContent = `seodata.dev error: ${msg}`;
+      }
+    } finally {
+      if (btnFetchSeodataVol) btnFetchSeodataVol.disabled = false;
+    }
+  }
+
+  btnFetchSeodataVol?.addEventListener('click', () => {
+    triggerFetchSeodataVolume(false);
   });
 
   $<HTMLInputElement>('#filter')?.addEventListener('input', (e) => {
@@ -3393,6 +4181,18 @@ function initStudio(): void {
         }
         return `<td class="num"><button type="button" class="btn-table-key-link" data-action="open-keys" title="Enter Bing Webmaster API key to fetch real volume">+ Connect Bing</button></td>`;
       }
+      if (key === 'seodata_volume') {
+        const seodata = getSeodataConfig();
+        if (v != null && typeof v === 'number') {
+          const extra =
+            k.seodata_cpc != null ? ` · CPC $${k.seodata_cpc.toFixed(2)}` : '';
+          return `<td class="num font-mono" title="Source: seodata.dev API${extra}"><b>${fmt(v)}</b> <span class="tag-seodata" title="Source: seodata.dev API${extra}">seodata</span></td>`;
+        }
+        if (seodata) {
+          return `<td class="num"><button type="button" class="btn-table-fetch-kw" data-action="fetch-one-seodata" data-kw="${esc(k.keyword)}" data-id="${esc(k.id)}" title="Fetch monthly search volume from seodata.dev API"><span class="muted">–</span> <span class="tag-seodata tag-seodata-ghost">seodata</span></button></td>`;
+        }
+        return `<td class="num"><button type="button" class="btn-table-key-link" data-action="open-keys" title="Configure seodata.dev API to fetch monthly volume & CPC">+ Connect Seodata</button></td>`;
+      }
       if (key === 'relevance') {
         return `<td class="num"><b>${v}</b><span class="bar" style="width:${Number(v) * 0.5}px"></span></td>`;
       }
@@ -3417,6 +4217,12 @@ function initStudio(): void {
     const citationBanner = $('#bingCitationBanner');
     if (citationBanner) {
       citationBanner.hidden = !hasBingVol;
+    }
+
+    const hasSeodataVol = state.data.keywords.some((k) => k.seodata_volume != null);
+    const seodataBanner = $('#seodataCitationBanner');
+    if (seodataBanner) {
+      seodataBanner.hidden = !hasSeodataVol;
     }
 
     $$<HTMLTableCellElement>('#tbl th').forEach((th) => {
@@ -3449,6 +4255,10 @@ function initStudio(): void {
       'keyword',
       'bing_search_volume_impressions',
       'bing_data_source_citation',
+      'seodata_monthly_volume',
+      'seodata_cpc_usd',
+      'seodata_competition',
+      'seodata_data_source_citation',
       'relevance',
       'tier',
       'cluster',
@@ -3476,6 +4286,10 @@ function initStudio(): void {
       k.keyword,
       k.search_volume ?? '',
       k.search_volume != null ? 'Source: Microsoft Bing API' : '',
+      k.seodata_volume ?? '',
+      k.seodata_cpc ?? '',
+      k.seodata_competition ?? '',
+      k.seodata_volume != null ? 'Source: seodata.dev API' : '',
       k.relevance,
       k.tier,
       k.cluster,
@@ -3626,14 +4440,349 @@ function initStudio(): void {
     return L.join('\n');
   }
 
+  function buildTextJsonPayload(): JsonValue | null {
+    const d = state.data;
+    if (!d) return null;
+    const m = d.meta;
+
+    const buildSectionNode = (s: SectionEntry): { [key: string]: JsonValue } => ({
+      id: s.id,
+      tag: s.level === 0 ? 'PAGE' : s.tag.toUpperCase(),
+      level: s.level,
+      heading: s.heading,
+      word_count: s.word_count,
+      cumulative_word_count: s.cumulative_word_count,
+      alignment: s.alignment,
+      alignment_label: s.alignment_label,
+      heading_keywords: s.heading_keywords.map((h) => ({
+        keyword: h.keyword,
+        relevance: h.relevance,
+        copy_mentions: h.copy_mentions,
+      })),
+      supporting_keywords: s.supporting_keywords.slice(0, 8).map((h) => ({
+        keyword: h.keyword,
+        mentions: h.mentions,
+        support: h.support,
+        relevance: h.relevance,
+      })),
+      children: s.children
+        .map((cid) => state.secById[cid])
+        .filter(Boolean)
+        .map(buildSectionNode),
+    });
+
+    const rootSec = d.sections.find((s) => s.level === 0);
+
+    return {
+      page: {
+        title: m.title,
+        url: d.url,
+        analyzed_at: d.analyzed_at,
+        main_topic: d.main_topic?.keyword || null,
+        word_count: m.word_count,
+        section_count: d.sections.filter((s) => s.level > 0).length,
+        keyword_count: d.keywords.length,
+      },
+      top_keywords: d.keywords.slice(0, 25).map((k) => {
+        const entry: { [key: string]: JsonValue } = {
+          keyword: k.keyword,
+          relevance: k.relevance,
+          tier: k.tier,
+          cluster: k.cluster || null,
+          frequency: k.frequency,
+          density: k.density,
+        };
+        if (k.search_volume != null) {
+          entry.bing_search_volume = k.search_volume;
+          entry.bing_source = 'Microsoft Bing API';
+        }
+        if (k.seodata_volume != null) {
+          entry.seodata_volume = k.seodata_volume;
+          entry.seodata_cpc_usd = k.seodata_cpc ?? null;
+          entry.seodata_competition = k.seodata_competition ?? null;
+          entry.seodata_source = 'seodata.dev API';
+        }
+        return entry;
+      }),
+      topic_clusters: d.clusters.map((c) => ({
+        id: c.id,
+        label: c.label,
+        strength: c.strength,
+        keyword_count: c.keywords.length,
+        keywords: c.keywords
+          .slice(0, c.id === 'c_other' ? 12 : 20)
+          .map((id) => state.kwById[id])
+          .filter(Boolean)
+          .map((k) => ({ keyword: k.keyword, relevance: k.relevance })),
+      })),
+      heading_hierarchy: rootSec ? buildSectionNode(rootSec) : null,
+      issues: d.issues.map((i) => ({
+        severity: i.severity,
+        message: i.message,
+      })),
+    };
+  }
+
+  function buildTextJson(): string {
+    const payload = buildTextJsonPayload();
+    return payload ? JSON.stringify(payload, null, 2) : '';
+  }
+
+  function highlightJsonHtml(jsonText: string): string {
+    return esc(jsonText).replace(
+      /(&quot;(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\&]|&(?!quot;))*&quot;(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?)/g,
+      (match) => {
+        let cls = 'json-num';
+        if (match.startsWith('&quot;')) {
+          cls = match.endsWith(':') ? 'json-key' : 'json-str';
+        } else if (match === 'true' || match === 'false') {
+          cls = 'json-bool';
+        } else if (match === 'null') {
+          cls = 'json-null';
+        }
+        return `<span class="${cls}">${match}</span>`;
+      }
+    );
+  }
+
+  function currentOutlineText(): string {
+    return state.textFormat === 'json' ? buildTextJson() : buildText();
+  }
+
+  const jsonSubToolbar = $('#jsonSubToolbar');
+  const jsonGridControls = $('#jsonGridControls');
+  const jsonGridWrap = $('#jsonGridWrap');
+  const jsonGridMount = $('#jsonGridMount');
+  const jgSearchInput = $<HTMLInputElement>('#jgSearchInput');
+  const jgSearchCount = $('#jgSearchCount');
+  const jgSearchPrev = $<HTMLButtonElement>('#jgSearchPrev');
+  const jgSearchNext = $<HTMLButtonElement>('#jgSearchNext');
+  const jgExpandAll = $<HTMLButtonElement>('#jgExpandAll');
+  const jgCollapseAll = $<HTMLButtonElement>('#jgCollapseAll');
+  const jgOpenDepth = $<HTMLButtonElement>('#jgOpenDepth');
+  const jgPathFormatSel = $<HTMLSelectElement>('#jgPathFormatSel');
+  const jgSelectedPathEl = $('#jgSelectedPath');
+  const jgCopyPathBtn = $<HTMLButtonElement>('#jgCopyPath');
+  const jgCopyValBtn = $<HTMLButtonElement>('#jgCopyVal');
+  const jgExportSelectedCsvBtn = $<HTMLButtonElement>('#jgExportSelectedCsv');
+
+  function updateJgPathBar(): void {
+    const path = state.jgSelectedPath;
+    const payload = buildTextJsonPayload();
+    if (!jgSelectedPathEl || !jgCopyPathBtn || !jgCopyValBtn || !jgExportSelectedCsvBtn) {
+      return;
+    }
+    if (!path || !payload) {
+      jgSelectedPathEl.textContent =
+        'Click any key, index or value in the grid to inspect its path…';
+      jgSelectedPathEl.classList.add('muted');
+      jgCopyPathBtn.disabled = true;
+      jgCopyValBtn.disabled = true;
+      jgExportSelectedCsvBtn.hidden = true;
+      return;
+    }
+    jgSelectedPathEl.textContent = formatPath(path, state.jgPathFormat);
+    jgSelectedPathEl.classList.remove('muted');
+    jgCopyPathBtn.disabled = false;
+    jgCopyValBtn.disabled = false;
+    const val = getAtPath(payload, path);
+    jgExportSelectedCsvBtn.hidden = !(Array.isArray(val) && val.length > 0);
+  }
+
+  function exportJsonPathCsv(path: JsonPath): void {
+    const payload = buildTextJsonPayload();
+    if (!payload) return;
+    const target = getAtPath(payload, path);
+    if (!Array.isArray(target) || target.length === 0) return;
+    const suffix = path.length ? `-${String(path[path.length - 1])}` : '';
+    download(
+      jgToCsv(target as JsonArray),
+      `${slug()}${suffix}.csv`,
+      'text/csv'
+    );
+  }
+
+  const jsonGridInstance = jsonGridMount
+    ? new JSONGrid(jsonGridMount, {
+        onSelect: (path) => {
+          state.jgSelectedPath = path;
+          updateJgPathBar();
+        },
+        onExportCsv: (path) => {
+          exportJsonPathCsv(path);
+        },
+      })
+    : null;
+
+  function applyJsonGridSearch(stepDelta = 0): void {
+    if (!jsonGridInstance) return;
+    const payload = buildTextJsonPayload();
+    const q = (jgSearchInput?.value || '').trim();
+    if (!payload || !q) {
+      state.jgMatches = [];
+      state.jgMatchIdx = -1;
+      jsonGridInstance.setMatches([]);
+      jsonGridInstance.setActiveMatch(null);
+      if (jgSearchCount) jgSearchCount.textContent = '';
+      return;
+    }
+    if (stepDelta === 0) {
+      const { matches, truncated } = findMatches(payload, q, 500);
+      state.jgMatches = matches;
+      state.jgMatchIdx = matches.length > 0 ? 0 : -1;
+      jsonGridInstance.setMatches(matches);
+      if (jgSearchCount) {
+        jgSearchCount.textContent = matches.length
+          ? `1/${matches.length}${truncated ? '+' : ''}`
+          : '0/0';
+      }
+    } else if (state.jgMatches.length > 0) {
+      state.jgMatchIdx =
+        (state.jgMatchIdx + stepDelta + state.jgMatches.length) %
+        state.jgMatches.length;
+      if (jgSearchCount) {
+        jgSearchCount.textContent = `${state.jgMatchIdx + 1}/${state.jgMatches.length}`;
+      }
+    }
+
+    const active =
+      state.jgMatchIdx >= 0 ? state.jgMatches[state.jgMatchIdx] : null;
+    jsonGridInstance.setActiveMatch(active);
+    if (active) {
+      const elNode = jsonGridInstance.reveal(active.path, active.kind);
+      elNode?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  jgSearchInput?.addEventListener('input', () => applyJsonGridSearch(0));
+  jgSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      applyJsonGridSearch(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Escape') {
+      if (jgSearchInput) jgSearchInput.value = '';
+      applyJsonGridSearch(0);
+    }
+  });
+  jgSearchPrev?.addEventListener('click', () => applyJsonGridSearch(-1));
+  jgSearchNext?.addEventListener('click', () => applyJsonGridSearch(1));
+  jgExpandAll?.addEventListener('click', () => {
+    jsonGridInstance?.expandAll();
+  });
+  jgCollapseAll?.addEventListener('click', () => {
+    jsonGridInstance?.collapseAll();
+  });
+  jgOpenDepth?.addEventListener('click', () => {
+    jsonGridInstance?.expandToDepth(2);
+  });
+
+  jgPathFormatSel?.addEventListener('change', () => {
+    state.jgPathFormat = (jgPathFormatSel.value as PathFormat) || 'js';
+    updateJgPathBar();
+  });
+
+  jgCopyPathBtn?.addEventListener('click', async () => {
+    if (!state.jgSelectedPath) return;
+    await navigator.clipboard.writeText(
+      formatPath(state.jgSelectedPath, state.jgPathFormat)
+    );
+    const prev = jgCopyPathBtn.textContent;
+    jgCopyPathBtn.textContent = 'Copied ✓';
+    setTimeout(() => {
+      jgCopyPathBtn.textContent = prev || 'Copy path';
+    }, 1200);
+  });
+
+  jgCopyValBtn?.addEventListener('click', async () => {
+    const payload = buildTextJsonPayload();
+    if (!state.jgSelectedPath || !payload) return;
+    const val = getAtPath(payload, state.jgSelectedPath);
+    if (val === undefined) return;
+    const text = isContainer(val) ? stringifyJson(val, 2) : primitiveText(val);
+    await navigator.clipboard.writeText(text);
+    const prev = jgCopyValBtn.textContent;
+    jgCopyValBtn.textContent = 'Copied ✓';
+    setTimeout(() => {
+      jgCopyValBtn.textContent = prev || 'Copy value';
+    }, 1200);
+  });
+
+  jgExportSelectedCsvBtn?.addEventListener('click', () => {
+    if (state.jgSelectedPath) {
+      exportJsonPathCsv(state.jgSelectedPath);
+    }
+  });
+
   function renderText(): void {
     const out = $('#textOut');
-    if (out) out.textContent = buildText();
+    const dlBtn = $<HTMLButtonElement>('#dlTxt');
+    const hintEl = $('#textFormatHint');
+    const isJson = state.textFormat === 'json';
+    const isGrid = isJson && state.jsonViewMode === 'grid';
+
+    if (dlBtn) {
+      dlBtn.textContent = isJson ? 'Download .json' : 'Download .txt';
+    }
+    if (hintEl) {
+      hintEl.textContent = !isJson
+        ? 'Plain-text topical outline. Paste it into a content brief, specification or ticket.'
+        : isGrid
+          ? 'Interactive JSON Grid View with sortable array tables, search, path copy and CSV export.'
+          : 'Structured JSON outline of keywords, clusters, heading hierarchy and issues.';
+    }
+    $$<HTMLButtonElement>('#textFormatSeg button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.v === state.textFormat);
+    });
+    $$<HTMLButtonElement>('#jsonViewModeSeg button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.v === state.jsonViewMode);
+    });
+
+    if (jsonSubToolbar) jsonSubToolbar.hidden = !isJson;
+    if (jsonGridControls) jsonGridControls.hidden = !isGrid;
+    if (out) out.hidden = isGrid;
+    if (jsonGridWrap) jsonGridWrap.hidden = !isGrid;
+
+    if (isGrid) {
+      const payload = buildTextJsonPayload();
+      if (jsonGridInstance) {
+        if (payload) {
+          jsonGridInstance.setData(payload, { preserveState: true });
+          if (jgSearchInput?.value.trim()) applyJsonGridSearch(0);
+        } else {
+          jsonGridInstance.clear();
+        }
+      }
+      updateJgPathBar();
+      return;
+    }
+
+    if (!out) return;
+    if (isJson) {
+      out.innerHTML = highlightJsonHtml(buildTextJson());
+    } else {
+      out.textContent = buildText();
+    }
   }
+
+  $$<HTMLButtonElement>('#textFormatSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.textFormat = btn.dataset.v === 'json' ? 'json' : 'text';
+      renderText();
+    });
+  });
+
+  $$<HTMLButtonElement>('#jsonViewModeSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.jsonViewMode = btn.dataset.v === 'grid' ? 'grid' : 'raw';
+      renderText();
+    });
+  });
 
   const copyTxtBtn = $<HTMLButtonElement>('#copyTxt');
   copyTxtBtn?.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(buildText());
+    const content = currentOutlineText();
+    if (!content) return;
+    await navigator.clipboard.writeText(content);
     copyTxtBtn.textContent = 'Copied';
     setTimeout(() => {
       copyTxtBtn.textContent = 'Copy';
@@ -3641,7 +4790,14 @@ function initStudio(): void {
   });
 
   $('#dlTxt')?.addEventListener('click', () => {
-    download(buildText(), `${slug()}-page-structure.txt`, 'text/plain');
+    const isJson = state.textFormat === 'json';
+    download(
+      currentOutlineText(),
+      isJson
+        ? `${slug()}-page-structure.json`
+        : `${slug()}-page-structure.txt`,
+      isJson ? 'application/json' : 'text/plain'
+    );
   });
 
   // ------------------------------------------------------------------ Report View
@@ -3738,11 +4894,11 @@ function initStudio(): void {
       <p class="small muted">Frequency ${main.frequency} · density ${main.density}% · appears in ${main.section_count} sections.</p>
 
       <h2>Top keywords</h2>
-      <table class="mini"><thead><tr><th>Keyword</th><th class="num">Relevance</th>${d.keywords.some((k) => k.search_volume != null) ? `<th class="num">Search Vol. <span class="tag-bing">Bing</span></th>` : ''}<th>Tier</th><th>Cluster</th><th class="num">Freq.</th><th>Key placements</th></tr></thead><tbody>
+      <table class="mini"><thead><tr><th>Keyword</th><th class="num">Relevance</th>${d.keywords.some((k) => k.search_volume != null) ? `<th class="num">Search Vol. <span class="tag-bing">Bing</span></th>` : ''}${d.keywords.some((k) => k.seodata_volume != null) ? `<th class="num">Monthly Vol. <span class="tag-seodata">seodata</span></th>` : ''}<th>Tier</th><th>Cluster</th><th class="num">Freq.</th><th>Key placements</th></tr></thead><tbody>
       ${d.keywords
         .slice(0, 15)
         .map(
-          (k) => `<tr><td>${esc(k.keyword)}</td><td class="num"><b>${k.relevance}</b></td>${d.keywords.some((x) => x.search_volume != null) ? `<td class="num font-mono">${k.search_volume != null ? `<b>${fmt(k.search_volume)}</b> <span class="tag-bing">Bing</span>` : '–'}</td>` : ''}<td><span class="tier ${esc(k.tier)}">${esc(k.tier)}</span></td><td>${esc(k.cluster)}</td><td class="num">${k.frequency}</td>
+          (k) => `<tr><td>${esc(k.keyword)}</td><td class="num"><b>${k.relevance}</b></td>${d.keywords.some((x) => x.search_volume != null) ? `<td class="num font-mono">${k.search_volume != null ? `<b>${fmt(k.search_volume)}</b> <span class="tag-bing">Bing</span>` : '–'}</td>` : ''}${d.keywords.some((x) => x.seodata_volume != null) ? `<td class="num font-mono">${k.seodata_volume != null ? `<b>${fmt(k.seodata_volume)}</b> <span class="tag-seodata">seodata</span>` : '–'}</td>` : ''}<td><span class="tier ${esc(k.tier)}">${esc(k.tier)}</span></td><td>${esc(k.cluster)}</td><td class="num">${k.frequency}</td>
         <td>${[k.in_title && 'Title', k.in_h1 && 'H1', k.in_url && 'URL', k.in_meta && 'Meta', k.h2_count && `H2×${k.h2_count}`, k.h3_count && `H3×${k.h3_count}`].filter(Boolean).join(', ') || 'Copy only'}</td></tr>`
         )
         .join('')}
@@ -3771,9 +4927,13 @@ function initStudio(): void {
       ${d.issues.map((i) => `<div class="issue"><span class="sev ${esc(i.severity)}">${esc(i.severity)}</span>${esc(i.message)}</div>`).join('') || '<p>No on-page issues detected.</p>'}
 
       <h2>Data Sources &amp; Citations</h2>
-      <div class="issue" style="border-left-color:var(--accent);background:rgba(0,229,255,0.06);margin-bottom:16px">
+      <div class="issue" style="border-left-color:var(--accent);background:rgba(0,229,255,0.06);margin-bottom:10px">
         <span class="sev" style="background:rgba(0,229,255,0.18);color:var(--accent);border-color:rgba(0,229,255,0.4)">CITATION</span>
-        Search volume data cited in this report is sourced from the <b>Microsoft Bing Webmaster Tools API</b> (<code>GetKeywordStats</code>). Metrics reflect real organic search query impressions across the Bing network.
+        Bing search volume data cited in this report is sourced from the <b>Microsoft Bing Webmaster Tools API</b> (<code>GetKeywordStats</code>). Metrics reflect organic search query impressions across the Bing network.
+      </div>
+      <div class="issue" style="border-left-color:#34d399;background:rgba(16,185,129,0.06);margin-bottom:16px">
+        <span class="sev" style="background:rgba(16,185,129,0.18);color:#6ee7b7;border-color:rgba(52,211,153,0.4)">CITATION</span>
+        Monthly search volume, USD CPC, and competition metrics labelled <code>seodata</code> are sourced from the <b>seodata.dev API</b> (<code>GET /v1/keyword</code>).
       </div>
 
       <h2>How relevance is estimated</h2>
@@ -3805,19 +4965,25 @@ function initStudio(): void {
       '',
       '## Top keywords',
       '',
-      d.keywords.some((k) => k.search_volume != null)
-        ? '| Keyword | Relevance | Bing Search Vol. | Tier | Cluster | Freq |'
+      d.keywords.some((k) => k.search_volume != null) || d.keywords.some((k) => k.seodata_volume != null)
+        ? `| Keyword | Relevance |${d.keywords.some((k) => k.search_volume != null) ? ' Bing Search Vol. |' : ''}${d.keywords.some((k) => k.seodata_volume != null) ? ' Seodata Vol. |' : ''} Tier | Cluster | Freq |`
         : '| Keyword | Relevance | Tier | Cluster | Freq |',
-      d.keywords.some((k) => k.search_volume != null)
-        ? '|---|---:|---:|---|---|---:|'
+      d.keywords.some((k) => k.search_volume != null) || d.keywords.some((k) => k.seodata_volume != null)
+        ? `|---|---:|${d.keywords.some((k) => k.search_volume != null) ? '---:|' : ''}${d.keywords.some((k) => k.seodata_volume != null) ? '---:|' : ''}---|---|---:|`
         : '|---|---:|---|---|---:|',
       ...d.keywords
         .slice(0, 20)
-        .map((k) =>
-          d.keywords.some((x) => x.search_volume != null)
-            ? `| ${k.keyword} | ${k.relevance} | ${k.search_volume != null ? `${fmt(k.search_volume)} (Source: Microsoft Bing API)` : '–'} | ${k.tier} | ${k.cluster} | ${k.frequency} |`
-            : `| ${k.keyword} | ${k.relevance} | ${k.tier} | ${k.cluster} | ${k.frequency} |`
-        ),
+        .map((k) => {
+          const hasBingCol = d.keywords.some((x) => x.search_volume != null);
+          const hasSeodataCol = d.keywords.some((x) => x.seodata_volume != null);
+          const bingCol = hasBingCol
+            ? ` ${k.search_volume != null ? `${fmt(k.search_volume)} (Source: Microsoft Bing API)` : '–'} |`
+            : '';
+          const seodataCol = hasSeodataCol
+            ? ` ${k.seodata_volume != null ? `${fmt(k.seodata_volume)}/mo (Source: seodata.dev API)` : '–'} |`
+            : '';
+          return `| ${k.keyword} | ${k.relevance} |${bingCol}${seodataCol} ${k.tier} | ${k.cluster} | ${k.frequency} |`;
+        }),
       '',
       '## Topic clusters',
       '',
@@ -3853,7 +5019,13 @@ function initStudio(): void {
       L.push(
         '',
         '---',
-        '*Search volume data source: Microsoft Bing API (Webmaster Tools GetKeywordStats) - Organic search query impressions.*'
+        '*Bing search volume data source: Microsoft Bing API (Webmaster Tools GetKeywordStats) - Organic search query impressions.*'
+      );
+    }
+    if (d.keywords.some((k) => k.seodata_volume != null)) {
+      L.push(
+        '',
+        '*Seodata keyword volume data source: seodata.dev API (GET /v1/keyword) - Monthly search volume, CPC & competition.*'
       );
     }
     return L.join('\n');
@@ -3868,6 +5040,451 @@ function initStudio(): void {
   });
 
   $('#printRep')?.addEventListener('click', () => window.print());
+
+  // ------------------------------------------------------------------ Chrome UX Report (CrUX) Controller
+  function updateCruxToolbarUi(): void {
+    $$<HTMLButtonElement>('#cruxModeSeg button').forEach((btn) => {
+      btn.classList.toggle('on', btn.dataset.v === state.cruxMode);
+    });
+    if (cruxTargetB) {
+      cruxTargetB.hidden = state.cruxMode !== 'url-compare';
+    }
+    if (cruxDeviceSel) {
+      cruxDeviceSel.hidden = state.cruxMode === 'device-compare';
+    }
+    if (btnRunCrux) {
+      btnRunCrux.disabled = state.cruxLoading;
+      btnRunCrux.textContent = state.cruxLoading
+        ? 'Querying CrUX…'
+        : 'Run CrUX Report';
+    }
+  }
+
+  $$<HTMLButtonElement>('#cruxModeSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = (btn.dataset.v as CruxViewMode) || 'single';
+      state.cruxMode = mode;
+      updateCruxToolbarUi();
+      renderCruxReport();
+    });
+  });
+
+  cruxScopeSel?.addEventListener('change', () => {
+    state.cruxScope = (cruxScopeSel.value as CruxScope) || 'url';
+  });
+
+  cruxDeviceSel?.addEventListener('change', () => {
+    state.cruxDevice = (cruxDeviceSel.value as CruxFormFactor) || '';
+  });
+
+  btnRunCrux?.addEventListener('click', () => {
+    runCruxAnalysis();
+  });
+
+  cruxTargetA?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runCruxAnalysis();
+    }
+  });
+
+  cruxTargetB?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runCruxAnalysis();
+    }
+  });
+
+  btnCruxCopyMd?.addEventListener('click', () => {
+    const targetRes =
+      state.cruxMode === 'single'
+        ? state.cruxData
+        : state.cruxCompare?.resA || state.cruxData;
+    const md = targetRes ? buildCruxMarkdown(targetRes) : '';
+    if (!md) return;
+    navigator.clipboard.writeText(md).catch(() => {});
+    if (btnCruxCopyMd) {
+      const prev = btnCruxCopyMd.textContent;
+      btnCruxCopyMd.textContent = 'Copied ✓';
+      setTimeout(() => {
+        if (btnCruxCopyMd) btnCruxCopyMd.textContent = prev || 'Copy Markdown';
+      }, 1500);
+    }
+  });
+
+  btnCruxDownloadJson?.addEventListener('click', () => {
+    const payload =
+      state.cruxMode === 'single' ? state.cruxData : state.cruxCompare;
+    if (!payload) return;
+    download(
+      JSON.stringify(payload, null, 2),
+      `${slug()}-crux-ux-report.json`,
+      'application/json'
+    );
+  });
+
+  async function runCruxAnalysis(overrideScope?: CruxScope): Promise<void> {
+    const cfg = getCruxConfig();
+    if (!cfg?.key) {
+      state.cruxLoading = false;
+      state.cruxData = {
+        error: {
+          code: 'MISSING_API_KEY',
+          message:
+            'No Google CrUX API key found in browser storage. Add your key on the Integrations page to query live 28-day field metrics.',
+        },
+      };
+      updateCruxToolbarUi();
+      renderCruxReport();
+      return;
+    }
+
+    const rawA =
+      cruxTargetA?.value.trim() ||
+      (state.data?.url && /^https?:\/\//i.test(state.data.url)
+        ? state.data.url
+        : '');
+    if (!rawA) {
+      state.cruxData = {
+        error: {
+          code: 'MISSING_URL',
+          message:
+            'Enter a public HTTPS URL above to inspect its Google Chrome UX Report metrics.',
+        },
+      };
+      renderCruxReport();
+      return;
+    }
+
+    const targetA = normalizeCruxInputUrl(rawA);
+    if (cruxTargetA) cruxTargetA.value = targetA;
+    const scope = overrideScope || state.cruxScope;
+    if (overrideScope) {
+      state.cruxScope = overrideScope;
+      if (cruxScopeSel) cruxScopeSel.value = overrideScope;
+    }
+
+    state.cruxLoading = true;
+    updateCruxToolbarUi();
+    renderCruxReport();
+
+    try {
+      if (state.cruxMode === 'device-compare') {
+        const [phoneRes, desktopRes] = await Promise.all([
+          fetchCruxReport(
+            { target: targetA, scope, formFactor: 'PHONE', includeHistory: false },
+            cfg
+          ),
+          fetchCruxReport(
+            {
+              target: targetA,
+              scope,
+              formFactor: 'DESKTOP',
+              includeHistory: false,
+            },
+            cfg
+          ),
+        ]);
+        state.cruxCompare = {
+          labelA: `${targetA} (Phone)`,
+          labelB: `${targetA} (Desktop)`,
+          resA: phoneRes,
+          resB: desktopRes,
+        };
+      } else if (state.cruxMode === 'url-compare') {
+        const rawB = cruxTargetB?.value.trim() || '';
+        const targetB = rawB
+          ? normalizeCruxInputUrl(rawB)
+          : (() => {
+              try {
+                return new URL(targetA).origin;
+              } catch {
+                return targetA;
+              }
+            })();
+        if (cruxTargetB) cruxTargetB.value = targetB;
+        const [resA, resB] = await Promise.all([
+          fetchCruxReport(
+            {
+              target: targetA,
+              scope,
+              formFactor: state.cruxDevice,
+              includeHistory: false,
+            },
+            cfg
+          ),
+          fetchCruxReport(
+            {
+              target: targetB,
+              scope: scope === 'origin' ? 'origin' : 'url',
+              formFactor: state.cruxDevice,
+              includeHistory: false,
+            },
+            cfg
+          ),
+        ]);
+        state.cruxCompare = {
+          labelA: targetA,
+          labelB: targetB,
+          resA,
+          resB,
+        };
+      } else {
+        const res = await fetchCruxReport(
+          {
+            target: targetA,
+            scope,
+            formFactor: state.cruxDevice,
+            includeHistory: true,
+          },
+          cfg
+        );
+        state.cruxData = res;
+      }
+    } finally {
+      state.cruxLoading = false;
+      updateCruxToolbarUi();
+      renderCruxReport();
+      if (state.data) renderSummary();
+    }
+  }
+
+  function renderCruxReport(): void {
+    if (!cruxReportContainer) return;
+    updateCruxToolbarUi();
+
+    const cfg = getCruxConfig();
+    if (state.cruxLoading) {
+      cruxReportContainer.innerHTML = `
+        <div class="crux-empty-card">
+          <span class="spin"></span>
+          <h3>Querying Google Chrome UX Report API…</h3>
+          <p>Fetching 28-day field metrics, density histograms, and 40-week historical trendlines.</p>
+        </div>
+      `;
+      return;
+    }
+
+    if (state.cruxMode !== 'single') {
+      if (!state.cruxCompare) {
+        cruxReportContainer.innerHTML = `
+          <div class="crux-empty-card">
+            <h3>${state.cruxMode === 'device-compare' ? 'Compare Mobile vs Desktop Field UX' : 'Compare Two URLs or URL vs Origin'}</h3>
+            <p>Click <b>Run CrUX Report</b> above to fetch live field distributions side by side.</p>
+            <div class="crux-empty-actions">
+              <button type="button" class="btn btn-sm btn-primary-action" id="btnCruxStartCompare">Run Comparison</button>
+              ${!cfg?.key ? `<button type="button" class="btn btn-sm" data-action="open-keys">Connect Google CrUX Key</button>` : ''}
+            </div>
+          </div>
+        `;
+        $('#btnCruxStartCompare')?.addEventListener('click', () => {
+          runCruxAnalysis();
+        });
+        return;
+      }
+
+      const { labelA, labelB, resA, resB } = state.cruxCompare;
+      cruxReportContainer.innerHTML = `
+        ${renderCruxComparisonHtml(labelA, labelB, resA, resB)}
+        <div class="crux-citation-bar">
+          <span class="tag-bing">Source: Google Chrome UX Report (CrUX) API</span>
+          <span class="muted small">28-day rolling field collection window · Client-supplied credentials.</span>
+        </div>
+      `;
+      return;
+    }
+
+    const res = state.cruxData;
+    if (!res) {
+      cruxReportContainer.innerHTML = `
+        <div class="crux-empty-card">
+          <h3>Real-User Field Performance (CrUX)</h3>
+          <p>${
+            cfg?.key
+              ? 'Your Google CrUX API key is connected. Enter a URL above and click Run CrUX Report to fetch Core Web Vitals.'
+              : 'Save your Google CrUX API key in Integrations (stored locally in your browser) to inspect real-user LCP, INP, CLS, and 40-week history—or load our offline test fixture.'
+          }</p>
+          <div class="crux-empty-actions">
+            ${
+              cfg?.key
+                ? `<button type="button" class="btn btn-sm btn-primary-action" id="btnCruxRunNow">Run CrUX Report</button>`
+                : `<button type="button" class="btn btn-sm btn-primary-action" data-action="open-keys">Connect CrUX API Key</button>`
+            }
+            <button type="button" class="btn btn-sm" id="btnCruxLoadDemo">Load CrUX Test Fixture</button>
+          </div>
+        </div>
+      `;
+      $('#btnCruxRunNow')?.addEventListener('click', () => runCruxAnalysis());
+      $('#btnCruxLoadDemo')?.addEventListener('click', () => {
+        state.cruxData = getTestCruxData();
+        renderCruxReport();
+        if (state.data) renderSummary();
+      });
+      return;
+    }
+
+    if (res.error || !res.record) {
+      const errMsg =
+        res.error?.message ||
+        'Chrome UX Report returned no metrics for this target.';
+      const canFallback = Boolean(
+        res.error?.canFallbackToOrigin && res.error?.suggestedOrigin
+      );
+      cruxReportContainer.innerHTML = `
+        <div class="crux-error-card">
+          <div class="crux-error-head">
+            <span class="crux-badge crux-badge-poor">CrUX Lookup Notice</span>
+            <h3>Could not load CrUX record</h3>
+          </div>
+          <p>${esc(errMsg)}</p>
+          <div class="crux-empty-actions">
+            ${
+              res.error?.code === 'MISSING_API_KEY'
+                ? `<button type="button" class="btn btn-sm btn-primary-action" data-action="open-keys">Configure CrUX Key</button>`
+                : ''
+            }
+            ${
+              canFallback
+                ? `<button type="button" class="btn btn-sm btn-primary-action" id="btnCruxFallbackOrigin">Try Origin (${esc(res.error?.suggestedOrigin || '')})</button>`
+                : ''
+            }
+            <button type="button" class="btn btn-sm" id="btnCruxLoadDemo">Load CrUX Test Fixture</button>
+          </div>
+        </div>
+      `;
+      $('#btnCruxFallbackOrigin')?.addEventListener('click', () => {
+        if (cruxTargetA && res.error?.suggestedOrigin) {
+          cruxTargetA.value = res.error.suggestedOrigin;
+        }
+        runCruxAnalysis('origin');
+      });
+      $('#btnCruxLoadDemo')?.addEventListener('click', () => {
+        state.cruxData = getTestCruxData();
+        renderCruxReport();
+      });
+      return;
+    }
+
+    const record = res.record;
+    const metrics = record.metrics || {};
+    const verdict = getCwvVerdict(metrics);
+    const targetLabel =
+      record.key.url || record.key.origin || res.meta?.requestedTarget || '';
+    const period = record.collectionPeriod
+      ? `${formatCruxDate(record.collectionPeriod.firstDate)} – ${formatCruxDate(record.collectionPeriod.lastDate)}`
+      : '28-day rolling window';
+    const historyMetrics = res.history?.metrics || {};
+    const historyPeriods = res.history?.collectionPeriods;
+
+    const coreDefs = CRUX_METRICS.filter((m) => m.tier === 'core');
+    const diagDefs = CRUX_METRICS.filter((m) => m.tier === 'diagnostic');
+
+    const lcpBreakdownHtml = renderCruxLcpBreakdownHtml(metrics);
+    const formFactorHtml = renderCruxFractionStripHtml(
+      'Traffic Form Factor Distribution',
+      metrics.form_factors?.fractions
+    );
+    const navTypesHtml = renderCruxFractionStripHtml(
+      'Page Navigation Types',
+      metrics.navigation_types?.fractions
+    );
+
+    const normNote =
+      res.urlNormalizationDetails?.normalizedUrl &&
+      res.urlNormalizationDetails.normalizedUrl !==
+        res.urlNormalizationDetails.originalUrl
+        ? `<div class="crux-norm-note mono">Normalised from ${esc(res.urlNormalizationDetails.originalUrl)} → ${esc(res.urlNormalizationDetails.normalizedUrl)}</div>`
+        : '';
+
+    cruxReportContainer.innerHTML = `
+      <div class="crux-verdict-banner">
+        <div class="crux-verdict-main">
+          <div class="crux-verdict-meta">
+            <span class="crux-badge ${verdict.cls}">${esc(verdict.label)}</span>
+            <span class="crux-pill-meta">${record.key.origin ? 'Origin Scope' : 'Page URL Scope'}</span>
+            <span class="crux-pill-meta">${esc(record.key.formFactor || 'All Devices')}</span>
+            ${
+              res.isTestFixture
+                ? `<span class="crux-badge crux-badge-warn">Synthetic Test Data</span>`
+                : `<span class="tag-bing">Live CrUX API</span>`
+            }
+          </div>
+          <h3 class="crux-target-heading mono">${esc(targetLabel)}</h3>
+          ${normNote}
+        </div>
+        <div class="crux-verdict-period mono">
+          <div class="muted small">28-Day Collection Window</div>
+          <b>${esc(period)}</b>
+        </div>
+      </div>
+
+      <section class="crux-tier-section">
+        <div class="crux-tier-header">
+          <h4>Core Web Vitals</h4>
+          <span class="muted small">Official Google ranking &amp; page experience signals (p75 target vs 75th percentile threshold)</span>
+        </div>
+        <div class="crux-metric-grid">
+          ${coreDefs
+            .map((def) =>
+              renderCruxMetricCardHtml(
+                def,
+                metrics[def.key],
+                historyMetrics[def.key],
+                historyPeriods
+              )
+            )
+            .join('')}
+        </div>
+      </section>
+
+      <section class="crux-tier-section">
+        <div class="crux-tier-header">
+          <h4>Loading &amp; Network Diagnostics</h4>
+          <span class="muted small">Supporting latency milestones explaining why LCP or TTFB drifts</span>
+        </div>
+        <div class="crux-metric-grid">
+          ${diagDefs
+            .map((def) =>
+              renderCruxMetricCardHtml(
+                def,
+                metrics[def.key],
+                historyMetrics[def.key],
+                historyPeriods
+              )
+            )
+            .join('')}
+        </div>
+      </section>
+
+      ${lcpBreakdownHtml}
+
+      ${
+        formFactorHtml || navTypesHtml
+          ? `<section class="crux-fractions-grid">
+              ${formFactorHtml}
+              ${navTypesHtml}
+            </section>`
+          : ''
+      }
+
+      <div class="crux-citation-bar">
+        <span class="${res.isTestFixture ? 'crux-badge crux-badge-warn' : 'tag-bing'}">
+          ${
+            res.isTestFixture
+              ? 'Offline Test Fixture (Simulated CrUX Field Metrics)'
+              : esc(res.citation || 'Source: Google Chrome UX Report (CrUX) API')
+          }
+        </span>
+        <span class="muted small">
+          ${
+            res.isTestFixture
+              ? 'Simulated 28-day & 40-week metrics from src/lib/test-data.ts. Connect a Google CrUX API key in Integrations to replace with live field data.'
+              : 'Live field telemetry fetched directly using your browser-stored Google CrUX API key.'
+          }
+        </span>
+      </div>
+    `;
+  }
 
   // ------------------------------------------------------------------ Utilities & Auto-Run
   function trunc(s: unknown, n: number): string {

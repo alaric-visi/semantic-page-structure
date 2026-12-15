@@ -1,5 +1,7 @@
 import { analyzeHtml } from './analyzer';
 import { FetchError, safeFetch } from './safe-fetch';
+import { handleCruxRequest } from './crux-handler';
+import { handleSeodataVolumeRequest } from './seodata-handler';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -103,6 +105,8 @@ export async function handleVolumeRequest(request: Request): Promise<Response> {
     serviceType?: string;
     customEndpoint?: string;
     market?: string;
+    country?: string;
+    useAnonymousFree?: boolean;
     keywords?: string[];
   };
 
@@ -110,6 +114,10 @@ export async function handleVolumeRequest(request: Request): Promise<Response> {
     payload = JSON.parse(rawText || '{}');
   } catch {
     return jsonResponse({ error: 'Invalid JSON body.' }, 400);
+  }
+
+  if (payload.provider === 'seodata') {
+    return handleSeodataVolumeRequest(payload);
   }
 
   const apiKey = (payload.apiKey || '').trim();
@@ -327,6 +335,9 @@ export async function handleVolumeRequest(request: Request): Promise<Response> {
 
 export async function handleApiRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
+  if (url.pathname === '/api/crux') {
+    return handleCruxRequest(request);
+  }
   if (
     url.pathname === '/api/keywords/volume' ||
     url.pathname === '/api/volume'
