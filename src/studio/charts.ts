@@ -11,9 +11,8 @@ export function gaugeRingSvg(pct: number, centerText: string, gradId: string): s
   return `<svg class="gauge-svg" viewBox="0 0 54 54" aria-hidden="true">
     <defs>
       <linearGradient id="${gradId}" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#f59e0b" />
-        <stop offset="55%" stop-color="#38bdf8" />
-        <stop offset="100%" stop-color="#10b981" />
+        <stop offset="0%" stop-color="#3fb3a6" />
+        <stop offset="100%" stop-color="#3fb3a6" />
       </linearGradient>
     </defs>
     <circle class="gauge-track" cx="27" cy="27" r="${r}" />
@@ -27,7 +26,7 @@ export function heroArcGaugeSvg(score: number): string {
   const grade =
     clamped >= 85 ? 'A' : clamped >= 70 ? 'B' : clamped >= 50 ? 'C' : 'D';
   const arcColor =
-    clamped >= 75 ? '#10b981' : clamped >= 50 ? '#f59e0b' : '#ef4444';
+    clamped >= 75 ? '#9cc14a' : clamped >= 50 ? '#d0a035' : '#e5534b';
 
   const cx = 110;
   const cy = 104;
@@ -43,7 +42,7 @@ export function heroArcGaugeSvg(score: number): string {
     const y2 = cy - Math.sin(ang) * (r + 5);
     const on = i <= activeTicks;
     ticks.push(
-      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${on ? arcColor : 'rgba(255,255,255,0.16)'}" stroke-width="2.6" stroke-linecap="round" opacity="${on ? '0.95' : '0.7'}" />`
+      `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${on ? arcColor : 'rgba(236,232,223,0.12)'}" stroke-width="2.6" stroke-linecap="round" opacity="${on ? '0.95' : '0.7'}" />`
     );
   }
 
@@ -55,11 +54,11 @@ export function heroArcGaugeSvg(score: number): string {
   const arcPath = `M ${sx} ${sy} A ${r} ${r} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`;
 
   return `<svg class="hero-arc-svg" viewBox="0 0 220 125" aria-hidden="true">
-    <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="10" stroke-linecap="round" />
+    <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="rgba(236,232,223,0.05)" stroke-width="10" stroke-linecap="round" />
     ${ticks.join('')}
     ${clamped > 0 ? `<path d="${arcPath}" fill="none" stroke="${arcColor}" stroke-width="6.5" stroke-linecap="round" />` : ''}
     <text x="${cx}" y="${cy - 22}" text-anchor="middle" fill="${arcColor}" font-size="38" font-weight="700" font-family="var(--font-sans)">${grade}</text>
-    <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#e2e8f0" font-size="16" font-weight="500" font-family="var(--font-sans)">${clamped}<tspan fill="#94a3b8" font-size="11.5"> /100</tspan></text>
+    <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#ece8df" font-size="16" font-weight="500" font-family="var(--font-sans)">${clamped}<tspan fill="#a19d95" font-size="11.5"> /100</tspan></text>
   </svg>`;
 }
 
@@ -67,7 +66,8 @@ export function clusterDonutSvg(clusters: ClusterEntry[]): {
   svg: string;
   legend: string;
 } {
-  const palette = ['#a3e635', '#f59e0b', '#818cf8', '#38bdf8', '#10b981'];
+  // Fixed-order categorical slots (validated for CVD on the dark surface); slot 5 is the neutral "Other".
+  const palette = ['#3fb3a6', '#b8901f', '#9b8ae0', '#e2775a', '#5a5752'];
   const meaningful = clusters.filter((c) => c.id !== 'c_other');
   const top = meaningful.slice(0, 4);
   const otherCount = meaningful
@@ -113,10 +113,10 @@ export function clusterDonutSvg(clusters: ClusterEntry[]): {
     .join('');
 
   const svg = `<svg class="cluster-donut-svg" viewBox="0 0 150 150" aria-hidden="true">
-    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="10" />
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="rgba(236,232,223,0.05)" stroke-width="10" />
     ${segments}
-    <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#f8fafc" font-size="22" font-weight="600">${meaningful.length}</text>
-    <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#64748b" font-size="10" letter-spacing="0.06em">CLUSTERS</text>
+    <text x="${cx}" y="${cy - 2}" text-anchor="middle" fill="#ece8df" font-size="22" font-weight="600">${meaningful.length}</text>
+    <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="#77736c" font-size="10" letter-spacing="0.06em">CLUSTERS</text>
   </svg>`;
 
   const legend = items

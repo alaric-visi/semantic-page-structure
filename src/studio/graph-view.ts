@@ -274,7 +274,7 @@ export function createGraphView(studio: Studio) {
     if (n.type === 'root') return css('--n-root');
     if (n.type === 'cluster') {
       return n.other || n.ref?.id === 'c_other'
-        ? css('--t-longtail')
+        ? css('--text-tertiary')
         : css('--n-cluster');
     }
     if (n.type === 'section') return css('--n-section');
@@ -299,19 +299,18 @@ export function createGraphView(studio: Studio) {
     const mode = state.mode;
     const legendEl = $('#legend');
     if (legendEl) {
+      const hubLabel = mode === 'clusters' ? 'Topic cluster' : 'Section heading';
+      const hubCol = css(mode === 'clusters' ? '--n-cluster' : '--n-section');
       legendEl.innerHTML =
-        `<div><i style="background:${css('--n-root')}"></i>${mode === 'clusters' ? 'Main topic' : 'Page (H1)'}</div>` +
-        (mode === 'clusters'
-          ? `<div><i style="background:${css('--n-cluster')}"></i>Topic cluster</div>`
-          : `<div><i style="background:${css('--n-section')}"></i>Section heading</div>`) +
+        `<div><i class="ring" style="color:${css('--n-root')}"></i>${mode === 'clusters' ? 'Main topic' : 'Page (H1)'}</div>` +
+        `<div><i class="ring" style="color:${hubCol}"></i>${hubLabel}</div>` +
+        `<div>Keywords: primary<span class="ramp" aria-hidden="true">` +
         ['Primary', 'Secondary', 'Supporting', 'Long-tail']
-          .map(
-            (t) =>
-              `<div><i style="background:${tierColor(t)}"></i>${t} keyword</div>`
-          )
+          .map((t) => `<b style="background:${tierColor(t)}" title="${t}"></b>`)
           .join('') +
+        `</span>long-tail</div>` +
         (mode === 'structure'
-          ? `<div style="margin-top:3px;color:var(--text-tertiary)">— in heading &nbsp;┄ supports copy</div>`
+          ? `<div style="color:var(--text-tertiary)">— in heading &nbsp;┄ supports copy</div>`
           : '');
     }
     const hintEl = $('#hint');

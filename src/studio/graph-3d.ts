@@ -22,7 +22,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
   let reset3d: (() => void) | null = null;
   let export3dSvg: (() => string) | null = null;
   let last3dMode: 'clusters' | 'structure' | null = null;
-  let dragTool3d: 'pan' | 'orbit' = 'pan';
+  let dragTool3d: 'pan' | 'orbit' = 'orbit';
   const CAM3D_DEFAULT = { yaw: -0.42, pitch: 0.36, zoom: 1.15, tx: 0, ty: 0, tz: 0 };
   const cam3d = { ...CAM3D_DEFAULT };
 
@@ -31,8 +31,8 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     if (!hintEl || state.layout !== 'network') return;
     hintEl.textContent =
       dragTool3d === 'pan'
-        ? 'Drag: move · Right/Shift-drag: rotate · Scroll: zoom at cursor · Dbl-click: focus'
-        : 'Drag: rotate · Right/Shift-drag: move · Scroll: zoom at cursor · Dbl-click: focus';
+        ? 'Drag a node to pull it · Drag space to move · Shift-drag to rotate · Scroll to zoom'
+        : 'Drag a node to pull it · Drag space to rotate · Shift-drag to move · Scroll to zoom';
   }
 
   // ------------------------------------------------------------------ 3D Network (Topic Clusters & Heading Hierarchy, High-DPI Canvas)
@@ -327,7 +327,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       }
     }
 
-    // Center vertically around midpoint for natural orbiting
+    // Centre vertically around the midpoint so orbiting feels natural (anchors travel with the nodes)
     let minY = Infinity;
     let maxY = -Infinity;
     nodes.forEach((n) => {
@@ -337,17 +337,145 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     const midY = (minY + maxY) / 2;
     nodes.forEach((n) => {
       n.y! -= midY;
+      n.vx = n.vy = n.vz = 0;
     });
-    const floorY = maxY - midY + 45;
-    const h2RingY = topHubs[0]?.y ?? -40;
+    anchor.forEach((a) => {
+      a.y -= midY;
+    });
+    // Original resting places, so "Reset layout" can undo any nodes the user has pulled around
+    const homeAnchor = new Map(Array.from(anchor, ([id, a]) => [id, { ...a }]));
+    const floorY = maxY - midY + 60;
 
     // World bounds & perspective framing
     const R =
       (d3.max(nodes, (n) => Math.sqrt(n.x! ** 2 + n.y! ** 2 + n.z! ** 2)) || 260) + 60;
     const focal = R * 2.8;
-    const baseScale = (Math.min(W, H) * 0.44) / R;
+    const baseScale = (Math.min(W, H) * 0.6) / R;
 
-    // Create High-DPI Canvas
+    // ---------------------------------------------------------------- Ownership (what travels with a dragged hub)
+    const ownedKws = new Map<string, GraphNode[]>();
+    nodes.forEach((n) => {
+      if (n.type !== 'kw') return;
+      const owners = kwLinks.get(n.id) || [];
+      const primary = owners.find((o) => o.kind === 'heading')?.hub || owners[0]?.hub;
+      if (!primary) return;
+      if (!ownedKws.has(primary.id)) ownedKws.set(primary.id, []);
+      ownedKws.get(primary.id)!.push(n);
+    });
+    const carriedBy = (hub: GraphNode): GraphNode[] => {
+      const out: GraphNode[] = [];
+      const walk = (h: GraphNode) => {
+        (ownedKws.get(h.id) || []).forEach((k) => out.push(k));
+        if (h.id === rootNode.id) return;
+        (childHubs.get(h.id) || []).forEach((c) => {
+          out.push(c);
+          walk(c);
+        });
+      };
+      walk(hub);
+      return out;
+    };
+    const kwCounts = new Map<string, number>(
+      nodes
+        .filter((n) => n.type !== 'kw')
+        .map((n) => [
+          n.id,
+          n.id === rootNode.id
+            ? nodes.filter((x) => x.type === 'kw').length
+            : carriedBy(n).filter((x) => x.type === 'kw').length,
+        ])
+    );
+    const kwCount = (n: GraphNode): number => kwCounts.get(n.id) ?? 0;
+
+    // ---------------------------------------------------------------- Live spring physics
+    // Runs only while something is moving, so the page idles at 0% CPU.
+    let dragNode: GraphNode | null = null;
+    let simFrames = 0;
+    let layoutEdited = false;
+
+    const linkRest = (l: GraphLink): number => {
+      const t = l.target as GraphNode;
+      if (l.kind === 'tree') return t.type === 'kw' ? 135 : 220;
+      return l.kind === 'heading' ? 125 : 175;
+    };
+    const minGap = (a: GraphNode, b: GraphNode): number =>
+      a.type !== 'kw' && b.type !== 'kw' ? 150 : a.type !== 'kw' || b.type !== 'kw' ? 95 : 70;
+    const isFixed = (n: GraphNode) => n === dragNode || n.id === rootNode.id;
+
+    const physicsStep = (): number => {
+      const N = nodes.length;
+      for (let i = 0; i < N; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < N; j++) {
+          const b = nodes[j];
+          const dx = b.x! - a.x!;
+          const dy = b.y! - a.y!;
+          const dz = b.z! - a.z!;
+          const d2 = dx * dx + dy * dy + dz * dz || 0.01;
+          const md = minGap(a, b);
+          if (d2 >= md * md) continue;
+          const d = Math.sqrt(d2);
+          const push = ((md - d) / d) * 0.06;
+          if (!isFixed(a)) {
+            a.vx! -= dx * push;
+            a.vy! -= dy * push;
+            a.vz! -= dz * push;
+          }
+          if (!isFixed(b)) {
+            b.vx! += dx * push;
+            b.vy! += dy * push;
+            b.vz! += dz * push;
+          }
+        }
+      }
+      for (const l of links) {
+        if (l.kind === 'cooc') continue;
+        const s = l.source as GraphNode;
+        const t = l.target as GraphNode;
+        const dx = t.x! - s.x!;
+        const dy = t.y! - s.y!;
+        const dz = t.z! - s.z!;
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1;
+        const pull = ((d - linkRest(l)) / d) * 0.012;
+        if (!isFixed(s)) {
+          s.vx! += dx * pull;
+          s.vy! += dy * pull;
+          s.vz! += dz * pull;
+        }
+        if (!isFixed(t)) {
+          t.vx! -= dx * pull;
+          t.vy! -= dy * pull;
+          t.vz! -= dz * pull;
+        }
+      }
+      let energy = 0;
+      for (const n of nodes) {
+        if (isFixed(n)) {
+          n.vx = n.vy = n.vz = 0;
+          continue;
+        }
+        const anc = anchor.get(n.id);
+        if (anc) {
+          const k = n.type !== 'kw' ? 0.035 : 0.022;
+          n.vx! += (anc.x - n.x!) * k;
+          n.vy! += (anc.y - n.y!) * k;
+          n.vz! += (anc.z - n.z!) * k;
+        }
+        n.vx! *= 0.8;
+        n.vy! *= 0.8;
+        n.vz! *= 0.8;
+        n.x! += n.vx!;
+        n.y! += n.vy!;
+        n.z! += n.vz!;
+        energy += n.vx! ** 2 + n.vy! ** 2 + n.vz! ** 2;
+      }
+      return energy;
+    };
+    const wake = (frames = 240) => {
+      simFrames = Math.max(simFrames, frames);
+    };
+
+    // ---------------------------------------------------------------- Canvas
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const canvas = document.createElement('canvas');
     canvas.className = 'graph-3d-canvas';
@@ -356,7 +484,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     box.insertBefore(canvas, box.firstChild);
     const ctx = canvas.getContext('2d')!;
 
-    // 3D HUD: Quick Jumper (top-left) & Camera Controls (bottom-right)
+    // HUD: quick jumper (top-left) & camera controls (bottom-right)
     const hudTop = document.createElement('div');
     hudTop.className = 'hud-3d-top';
     const jumpSel = document.createElement('select');
@@ -367,15 +495,15 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     );
     const hubNodes = nodes.filter((n) => n.type !== 'kw');
     jumpSel.innerHTML =
-      `<option value="__overview__">${isClusters ? 'Overview (All clusters)' : 'Overview (All headings)'}</option>` +
+      `<option value="__overview__">${isClusters ? 'All clusters' : 'All headings'}</option>` +
       hubNodes
         .map((n) => {
           if (isClusters) {
-            const tag = n.type === 'root' ? 'TOPIC' : n.other ? 'OTHER' : 'CLUSTER';
+            const tag = n.type === 'root' ? 'Topic' : n.other ? 'Other' : 'Cluster';
             return `<option value="${esc(n.id)}">${tag} · ${esc(trunc(n.label, 34))}</option>`;
           }
           const lvl = n.type === 'root' ? 1 : n.ref?.level || 2;
-          const indent = '\u00A0'.repeat(Math.max(0, (lvl - 1) * 2));
+          const indent = ' '.repeat(Math.max(0, (lvl - 1) * 2));
           const tag = n.type === 'root' ? 'H1' : (n.ref?.tag || 'H2').toUpperCase();
           return `<option value="${esc(n.id)}">${indent}${tag} · ${esc(trunc(n.label, 34))}</option>`;
         })
@@ -386,17 +514,20 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     const hudCtrl = document.createElement('div');
     hudCtrl.className = 'hud-3d-controls';
     hudCtrl.innerHTML = `
-      <button type="button" class="hud-3d-btn ${dragTool3d === 'pan' ? 'on' : ''}" id="hud3d-pan" aria-pressed="${dragTool3d === 'pan'}" title="Drag to move the graph">Move</button>
-      <button type="button" class="hud-3d-btn ${dragTool3d === 'orbit' ? 'on' : ''}" id="hud3d-rotate" aria-pressed="${dragTool3d === 'orbit'}" title="Drag to rotate in 3D">Rotate</button>
+      <button type="button" class="hud-3d-btn ${dragTool3d === 'orbit' ? 'on' : ''}" id="hud3d-rotate" aria-pressed="${dragTool3d === 'orbit'}" title="Dragging empty space rotates the graph">Rotate</button>
+      <button type="button" class="hud-3d-btn ${dragTool3d === 'pan' ? 'on' : ''}" id="hud3d-pan" aria-pressed="${dragTool3d === 'pan'}" title="Dragging empty space moves the graph">Move</button>
       <span class="hud-3d-sep" aria-hidden="true"></span>
-      <button type="button" class="hud-3d-btn" id="hud3d-zin" title="Zoom in">+</button>
-      <button type="button" class="hud-3d-btn" id="hud3d-zout" title="Zoom out">&minus;</button>
-      <button type="button" class="hud-3d-btn" id="hud3d-reset" title="Reset 3D camera">Reset</button>
-      <button type="button" class="hud-3d-btn" id="hud3d-orbit" aria-pressed="false" title="Toggle gentle auto-rotation">Auto-orbit</button>
+      <button type="button" class="hud-3d-btn icon" id="hud3d-zin" title="Zoom in" aria-label="Zoom in">+</button>
+      <button type="button" class="hud-3d-btn icon" id="hud3d-zout" title="Zoom out" aria-label="Zoom out">&minus;</button>
+      <span class="hud-3d-sep" aria-hidden="true"></span>
+      <button type="button" class="hud-3d-btn" id="hud3d-reset" title="Re-centre the camera">Re-centre</button>
+      <button type="button" class="hud-3d-btn" id="hud3d-layout" title="Put dragged nodes back where they started" hidden>Reset layout</button>
+      <button type="button" class="hud-3d-btn" id="hud3d-orbit" aria-pressed="false" title="Slowly turn the graph">Spin</button>
     `;
     box.appendChild(hudCtrl);
+    const layoutBtn = hudCtrl.querySelector<HTMLButtonElement>('#hud3d-layout');
 
-    // Camera state, inertia, & smooth time-based camera animations
+    // Camera state, inertia & smooth time-based camera animations
     const camTarget = { ...cam3d };
     let velYaw = 0;
     let velPitch = 0;
@@ -411,22 +542,16 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     let hovered: GraphNode | null = null;
     let dirty = true;
 
-    const cCluster = css('--n-cluster');
-    const cBlue = css('--accent-blue');
-    const cAccent = css('--accent');
-    const cLink = css('--link');
+    const cSurface = css('--bg-base');
+    const cText = css('--text-primary');
+    const cMuted = css('--text-secondary');
+    const cFaint = css('--text-tertiary');
 
     const colFor = (n: GraphNode) => nodeColor(n);
     const linkCol = (l: GraphLink, s: GraphNode, t: GraphNode): string => {
-      if (l.kind === 'cooc') return cCluster;
-      if (l.kind === 'heading') return cAccent;
-      if (l.kind === 'tree') {
-        if (isClusters) {
-          return s.id === rootNode.id ? cCluster : (t.ref?.relevance ?? 0) >= 55 ? cAccent : cBlue;
-        }
-        return cBlue;
-      }
-      return cLink;
+      if (l.kind === 'tree' && t.type !== 'kw') return colFor(t);
+      if (l.kind === 'heading') return colFor(s.type === 'kw' ? t : s);
+      return cText;
     };
 
     const getNeighbors = (id: string | null): Set<string> | null => {
@@ -469,48 +594,55 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       };
     };
 
+    /** Screen-plane offset (in world units) -> world-space offset for the current camera. */
+    const camToWorld = (ux: number, uy: number) => {
+      const cy = Math.cos(cam3d.yaw);
+      const sy = Math.sin(cam3d.yaw);
+      const cp = Math.cos(cam3d.pitch);
+      const sp = Math.sin(cam3d.pitch);
+      return {
+        x: ux * cy - uy * sy * sp,
+        y: uy * cp,
+        z: -(ux * sy + uy * cy * sp),
+      };
+    };
+
+    // Polar floor grid, echoing radial infographic axes
     const ringPts = (radius: number, yPlane: number) =>
-      d3.range(0, 65).map((i) => {
-        const a = (i / 64) * Math.PI * 2;
+      d3.range(0, 97).map((i) => {
+        const a = (i / 96) * Math.PI * 2;
         return [Math.cos(a) * radius, yPlane, Math.sin(a) * radius] as [number, number, number];
       });
-    const eqRing = ringPts(baseR1, h2RingY);
-    const floorRing = ringPts(R * 0.88, floorY);
+    const gridR = R * 0.9;
+    const floorRings = [0.34, 0.67, 1].map((f) => ringPts(gridR * f, floorY));
+    const SPOKES = 12;
 
     const visualRadius = (n: GraphNode, persp: number): number => {
       const base =
         n.type === 'root'
-          ? 16
+          ? 24
           : n.type === 'cluster'
             ? n.other
-              ? 8.5
-              : Math.max(10.5, Math.min(16.5, n.r * 0.72))
+              ? 13
+              : Math.max(15, Math.min(21, n.r * 0.9))
             : n.type === 'section'
-              ? 11.5
-              : 4.5 + ((n.ref?.relevance || 20) / 100) * 6.5;
+              ? 15
+              : 3.5 + ((n.ref?.relevance || 20) / 100) * 5.5;
       const zoomBoost = Math.pow(cam3d.zoom, 0.42);
-      return Math.max(3.5, Math.min(28, base * persp * zoomBoost));
+      return Math.max(3, Math.min(30, base * persp * zoomBoost));
     };
 
-    const drawRoundRect = (
-      x: number,
-      y: number,
-      w: number,
-      h: number,
-      rad: number
-    ) => {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, rad);
-    };
+    const depthOf = (pz: number) => Math.max(0, Math.min(1, (pz + R) / (2 * R)));
 
     const renderFrame = () => {
       const cy = Math.cos(cam3d.yaw);
       const sy = Math.sin(cam3d.yaw);
       const cp = Math.cos(cam3d.pitch);
       const sp = Math.sin(cam3d.pitch);
+      const proj = (x: number, y: number, z: number) => projectPt(x, y, z, cy, sy, cp, sp);
 
       nodes.forEach((n) => {
-        const p = projectPt(n.x!, n.y!, n.z!, cy, sy, cp, sp);
+        const p = proj(n.x!, n.y!, n.z!);
         n._px = p.px;
         n._py = p.py;
         n._pz = p.pz;
@@ -521,74 +653,89 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, W, H);
 
-      const activeId = hovered?.id || state.selected;
+      const activeId = dragNode?.id || hovered?.id || state.selected;
       const nb = getNeighbors(activeId);
 
-      // 1. Subtle 3D orbital reference rings & spokes
-      const drawRing = (pts: [number, number, number][], alpha: number, dashed: boolean) => {
-        ctx.save();
+      // 1. Floor: concentric rings + spokes, very quiet
+      ctx.lineWidth = 1;
+      floorRings.forEach((pts, idx) => {
         ctx.beginPath();
-        pts.forEach((pt, idx) => {
-          const q = projectPt(pt[0], pt[1], pt[2], cy, sy, cp, sp);
-          if (idx === 0) ctx.moveTo(q.px, q.py);
+        pts.forEach((pt, i) => {
+          const q = proj(pt[0], pt[1], pt[2]);
+          if (i === 0) ctx.moveTo(q.px, q.py);
           else ctx.lineTo(q.px, q.py);
         });
-        ctx.strokeStyle = toRgba(cAccent, alpha);
-        ctx.lineWidth = 1;
-        if (dashed) ctx.setLineDash([4, 6]);
-        ctx.stroke();
-        ctx.restore();
-      };
-      drawRing(eqRing, 0.16, false);
-      drawRing(floorRing, 0.09, true);
-
-      // Floor spokes under top-level hubs
-      ctx.save();
-      ctx.strokeStyle = toRgba(cBlue, 0.08);
-      ctx.lineWidth = 1;
-      const originP = projectPt(0, floorY, 0, cy, sy, cp, sp);
-      topHubs.forEach((s) => {
-        const spP = projectPt(s.x!, floorY, s.z!, cy, sy, cp, sp);
-        ctx.beginPath();
-        ctx.moveTo(originP.px, originP.py);
-        ctx.lineTo(spP.px, spP.py);
+        ctx.strokeStyle = toRgba(cText, idx === 2 ? 0.1 : 0.06);
         ctx.stroke();
       });
-      ctx.restore();
+      const origin = proj(0, floorY, 0);
+      for (let i = 0; i < SPOKES; i++) {
+        const a = (i / SPOKES) * Math.PI * 2;
+        const q = proj(Math.cos(a) * gridR, floorY, Math.sin(a) * gridR);
+        ctx.beginPath();
+        ctx.moveTo(origin.px, origin.py);
+        ctx.lineTo(q.px, q.py);
+        ctx.strokeStyle = toRgba(cText, 0.04);
+        ctx.stroke();
+      }
 
-      // 2. Links (sorted far-to-near by midpoint depth)
+      // 2. Drop lines from hubs (and the active node) to the floor, with a floor marker
+      nodes.forEach((n) => {
+        const isActive = n.id === activeId;
+        if (n.type === 'kw' && !isActive) return;
+        const lit = !nb || nb.has(n.id);
+        const f = proj(n.x!, floorY, n.z!);
+        ctx.save();
+        ctx.setLineDash([2, 4]);
+        ctx.strokeStyle = toRgba(colFor(n), isActive ? 0.5 : lit ? 0.18 : 0.05);
+        ctx.beginPath();
+        ctx.moveTo(n._px!, n._py!);
+        ctx.lineTo(f.px, f.py);
+        ctx.stroke();
+        ctx.restore();
+        ctx.beginPath();
+        ctx.ellipse(f.px, f.py, 5 * f.ps, 2 * f.ps * Math.max(0.2, Math.abs(sp)), 0, 0, Math.PI * 2);
+        ctx.fillStyle = toRgba(colFor(n), isActive ? 0.45 : lit ? 0.2 : 0.06);
+        ctx.fill();
+      });
+
+      // 3. Links (far-to-near by midpoint depth). Neutral by default, coloured when lit.
       const sortedLinks = [...links].sort((a, b) => {
         const za = ((a.source as GraphNode)._pz! + (a.target as GraphNode)._pz!) / 2;
         const zb = ((b.source as GraphNode)._pz! + (b.target as GraphNode)._pz!) / 2;
         return zb - za;
       });
-
       sortedLinks.forEach((l) => {
         const s = l.source as GraphNode;
         const t = l.target as GraphNode;
-        const midZ = (s._pz! + t._pz!) / 2;
-        const depthFade = Math.max(0.28, 1 - 0.65 * Math.max(0, Math.min(1, (midZ + R) / (2 * R))));
-        const isLit = !nb || (s.id === activeId || t.id === activeId);
-        const alpha = isLit
-          ? (l.kind === 'support' ? 0.52 : l.kind === 'cooc' ? 0.55 : isClusters && s.id !== rootNode.id ? 0.64 : 0.85) * depthFade
-          : 0.07;
-
+        const fade = 1 - 0.55 * depthOf((s._pz! + t._pz!) / 2);
+        const touchesActive = !!activeId && (s.id === activeId || t.id === activeId);
+        const hubLink = l.kind === 'tree' && t.type !== 'kw';
+        let col: string;
+        let alpha: number;
+        if (nb && !touchesActive) {
+          col = cText;
+          alpha = 0.035;
+        } else if (touchesActive) {
+          col = linkCol(l, s, t);
+          alpha = 0.85;
+        } else {
+          col = hubLink ? linkCol(l, s, t) : cText;
+          alpha = (hubLink ? 0.55 : l.kind === 'cooc' ? 0.12 : 0.16) * fade;
+        }
         ctx.save();
         ctx.beginPath();
         ctx.moveTo(s._px!, s._py!);
         ctx.lineTo(t._px!, t._py!);
-        ctx.strokeStyle = toRgba(linkCol(l, s, t), alpha);
-        ctx.lineWidth = isLit
-          ? (l.kind === 'tree' ? (isClusters && t.type === 'kw' ? 1.3 : 1.8) : l.kind === 'heading' ? 1.6 : 1.1) *
-            Math.min(1.4, (s._ps! + t._ps!) / 2)
-          : 0.9;
+        ctx.strokeStyle = toRgba(col, alpha);
+        ctx.lineWidth = touchesActive || hubLink ? 1.5 : 1;
         if (l.kind === 'support') ctx.setLineDash([4, 4]);
-        else if (l.kind === 'cooc') ctx.setLineDash([2, 4]);
+        else if (l.kind === 'cooc') ctx.setLineDash([1.5, 4]);
         ctx.stroke();
         ctx.restore();
       });
 
-      // 3. Nodes (sorted back-to-front by pz)
+      // 4. Nodes (back-to-front). Keywords are solid dots; hubs are ringed badges with a count.
       const sortedNodes = [...nodes].sort((a, b) => b._pz! - a._pz!);
       sortedNodes.forEach((n) => {
         const px = n._px!;
@@ -597,92 +744,96 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         if (px < -60 || px > W + 60 || py < -60 || py > H + 60) return;
 
         const isSel = n.id === state.selected;
-        const isHov = n.id === hovered?.id;
+        const isHot = isSel || n.id === hovered?.id || n === dragNode;
         const isLit = !nb || nb.has(n.id);
-        const depthT = Math.max(0, Math.min(1, (n._pz! + R) / (2 * R)));
-        const baseAlpha = isLit ? Math.max(0.4, 1 - 0.52 * depthT) : 0.14;
-        const baseCol = colFor(n);
+        const alpha = isLit ? Math.max(0.45, 1 - 0.5 * depthOf(n._pz!)) : 0.14;
+        const col = colFor(n);
 
-        // Soft aura only on hubs, selected, or hovered
-        if ((n.type !== 'kw' || isSel || isHov) && isLit) {
-          const auraR = sr * (isSel || isHov ? 2.15 : 1.75);
-          const aura = ctx.createRadialGradient(px, py, sr * 0.4, px, py, auraR);
-          aura.addColorStop(0, toRgba(baseCol, isSel || isHov ? 0.36 : 0.22));
-          aura.addColorStop(1, toRgba(baseCol, 0));
-          ctx.fillStyle = aura;
+        if (n.type === 'kw') {
           ctx.beginPath();
-          ctx.arc(px, py, auraR, 0, Math.PI * 2);
+          ctx.arc(px, py, sr, 0, Math.PI * 2);
+          ctx.fillStyle = toRgba(col, alpha);
           ctx.fill();
+          // 2px surface ring keeps overlapping dots apart
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = cSurface;
+          ctx.stroke();
+        } else {
+          // Opaque surface disc so links never show through the badge
+          ctx.beginPath();
+          ctx.arc(px, py, sr, 0, Math.PI * 2);
+          ctx.fillStyle = cSurface;
+          ctx.fill();
+          ctx.fillStyle = toRgba(col, 0.16 * alpha);
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = toRgba(col, alpha);
+          ctx.stroke();
+          if (n.type === 'root') {
+            ctx.beginPath();
+            ctx.arc(px, py, sr + 5, 0, Math.PI * 2);
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = toRgba(col, 0.35 * alpha);
+            ctx.stroke();
+          }
+          if (sr >= 10) {
+            const count = kwCount(n);
+            ctx.font = `500 ${Math.round(Math.min(14, sr * 0.75))}px "DM Mono", ui-monospace, monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = toRgba(cText, alpha);
+            ctx.fillText(String(count), px, py + 0.5);
+            ctx.textAlign = 'left';
+          }
         }
 
-        // Crisp 3D sphere shading gradient
-        const grad = ctx.createRadialGradient(
-          px - sr * 0.32,
-          py - sr * 0.32,
-          sr * 0.1,
-          px,
-          py,
-          sr
-        );
-        grad.addColorStop(0, `rgba(255,255,255,${(0.9 * baseAlpha).toFixed(3)})`);
-        grad.addColorStop(0.32, toRgba(baseCol, baseAlpha));
-        grad.addColorStop(1, toRgba('#040814', Math.min(0.92, baseAlpha * 0.85)));
-
-        ctx.beginPath();
-        ctx.arc(px, py, sr, 0, Math.PI * 2);
-        ctx.fillStyle = grad;
-        ctx.fill();
-
-        // Crisp rim ring
-        ctx.lineWidth = isSel || isHov ? 2.2 : n.type !== 'kw' ? 1.3 : 0.9;
-        ctx.strokeStyle =
-          isSel || isHov
-            ? '#ffffff'
-            : toRgba(baseCol, Math.min(1, baseAlpha * 0.9));
-        ctx.stroke();
+        if (isHot) {
+          ctx.beginPath();
+          ctx.arc(px, py, sr + (n.type === 'root' ? 9 : 5), 0, Math.PI * 2);
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = toRgba(cText, isSel ? 0.9 : 0.6);
+          ctx.stroke();
+        }
       });
 
-      // 4. Crisp Pill Labels with Screen-Space Collision Culling
+      // 5. Labels: plain text with a surface halo, placed beside the node, collision-culled
       const candidates = nodes
         .filter((n) => {
           if (n.dup) return false;
           if (n._px! < -40 || n._px! > W + 40 || n._py! < -30 || n._py! > H + 30) return false;
+          if (n.id === state.selected || n.id === hovered?.id || n === dragNode) return true;
+          if (nb) return nb.has(n.id);
           if (state.allLabels) return true;
-          if (n.id === state.selected || n.id === hovered?.id) return true;
-          if (nb && nb.has(n.id)) return true;
           if (n.type !== 'kw') return true;
-          // When zoomed in, reveal nearby keywords cleanly even beyond top 22
           return labelSet.has(n.id) || cam3d.zoom >= 1.5;
         })
         .map((n) => {
           let prio = 0;
-          if (n.id === state.selected || n.id === hovered?.id) prio = 10000;
-          else if (nb && nb.has(n.id)) prio = 5000 + (n.ref?.relevance || 0);
+          if (n.id === state.selected || n.id === hovered?.id || n === dragNode) prio = 10000;
+          else if (nb && nb.has(n.id)) prio = 5000 + (n.type !== 'kw' ? 500 : 0) + (n.ref?.relevance || 0);
           else if (n.type === 'root') prio = 4000;
-          else if (n.type === 'cluster') prio = 3000 - (n.other ? 400 : 0) + (n.ref?.strength || 0) - n._pz! * 0.2;
-          else if (n.type === 'section') prio = 3000 - (n.ref?.level || 2) * 100 - n._pz! * 0.2;
+          else if (n.type !== 'kw') prio = 3000 - (n.other ? 400 : 0) - n._pz! * 0.2;
           else prio = (labelSet.has(n.id) ? 1000 : 200) + (n.ref?.relevance || 0) - n._pz! * 0.25;
           return { n, prio };
         })
         .sort((a, b) => b.prio - a.prio);
 
-      const placedBoxes: Array<[number, number, number, number]> = [];
-      const padMargin = 5;
+      const placed: Array<[number, number, number, number]> = [];
+      const overlaps = (b: [number, number, number, number]) =>
+        placed.some(([x1, y1, x2, y2]) => b[0] < x2 && b[2] > x1 && b[1] < y2 && b[3] > y1);
 
+      ctx.textBaseline = 'middle';
+      ctx.lineJoin = 'round';
       candidates.forEach(({ n }) => {
-        const isSelOrHov = n.id === state.selected || n.id === hovered?.id;
-        const isLit = !nb || nb.has(n.id);
-        if (!isLit && !state.allLabels) return;
-
+        const hot = n.id === state.selected || n.id === hovered?.id || n === dragNode;
         const px = n._px!;
         const py = n._py!;
         const sr = visualRadius(n, n._ps!);
         const isHub = n.type !== 'kw';
-        const fontSize = isSelOrHov ? 12.5 : n.type === 'root' ? 13 : isHub ? 11.5 : 10.5;
-        ctx.font = `${isHub || isSelOrHov ? '600' : '500'} ${fontSize}px Inter, -apple-system, sans-serif`;
+        const fade = hot ? 1 : Math.max(0.55, 1 - 0.4 * depthOf(n._pz!));
 
-        const tagPrefix =
-          n.type === 'root'
+        const tag = isHub
+          ? n.type === 'root'
             ? isClusters
               ? 'TOPIC'
               : 'H1'
@@ -690,83 +841,65 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
               ? n.other
                 ? 'OTHER'
                 : 'CLUSTER'
-              : n.type === 'section'
-                ? (n.ref?.tag || 'H2').toUpperCase()
-                : '';
-        const textStr = trunc(n.label, n.type === 'section' || n.type === 'cluster' ? 28 : 24);
-        const textW = ctx.measureText(textStr).width;
-        const tagW = tagPrefix ? ctx.measureText(tagPrefix).width + 10 : 0;
-        const pillW = textW + tagW + 14;
-        const pillH = fontSize + 8;
+              : (n.ref?.tag || 'H2').toUpperCase()
+          : '';
+        const text = trunc(n.label, isHub ? 30 : 26);
+        const nameFont = isHub
+          ? `600 ${n.type === 'root' ? 13.5 : 12.5}px Inter, -apple-system, sans-serif`
+          : `${hot ? 600 : 500} 11px Inter, -apple-system, sans-serif`;
+        const tagFont = `500 9px "DM Mono", ui-monospace, monospace`;
+        ctx.font = nameFont;
+        const textW = ctx.measureText(text).width;
+        ctx.font = tagFont;
+        const tagW = tag ? ctx.measureText(tag).width + tag.length * 1.2 : 0;
+        const blockW = Math.max(textW, tagW);
+        const blockH = isHub ? 28 : 14;
 
-        const pillX = Math.max(6, Math.min(W - pillW - 6, px - pillW / 2));
-        const pillY = py + sr + 6;
-        if (pillY + pillH > H - 6) return;
-
-        // Screen-space collision culling (skip overlapping lower-priority labels unless All labels is on)
-        if (!state.allLabels && !isSelOrHov) {
-          const x1 = pillX - padMargin;
-          const y1 = pillY - padMargin;
-          const x2 = pillX + pillW + padMargin;
-          const y2 = pillY + pillH + padMargin;
-          for (const [bx1, by1, bx2, by2] of placedBoxes) {
-            if (x1 < bx2 && x2 > bx1 && y1 < by2 && y2 > by1) {
-              return;
-            }
-          }
-          placedBoxes.push([x1, y1, x2, y2]);
+        // Prefer the right of the node; flip left near the edge
+        const gap = sr + 7;
+        let x = px + gap;
+        let align: CanvasTextAlign = 'left';
+        if (x + blockW > W - 8) {
+          x = px - gap;
+          align = 'right';
         }
+        const bx1 = align === 'left' ? x : x - blockW;
+        const boxRect: [number, number, number, number] = [bx1 - 3, py - blockH / 2 - 3, bx1 + blockW + 3, py + blockH / 2 + 3];
+        if (!hot && overlaps(boxRect)) return;
+        placed.push(boxRect);
 
-        const depthT = Math.max(0, Math.min(1, (n._pz! + R) / (2 * R)));
-        const labelAlpha = isSelOrHov ? 1 : Math.max(0.55, 1 - 0.35 * depthT);
-        const accentCol = colFor(n);
-
-        // Short vertical stem connecting sphere to pill
-        ctx.save();
-        ctx.strokeStyle = toRgba(accentCol, 0.45 * labelAlpha);
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(px, py + sr + 1);
-        ctx.lineTo(px, pillY);
-        ctx.stroke();
-
-        // Pill background
-        drawRoundRect(pillX, pillY, pillW, pillH, 5);
-        ctx.fillStyle = isSelOrHov
-          ? `rgba(10, 26, 56, ${(0.96 * labelAlpha).toFixed(3)})`
-          : `rgba(6, 11, 26, ${(0.86 * labelAlpha).toFixed(3)})`;
-        ctx.fill();
-        ctx.lineWidth = isSelOrHov ? 1.4 : 1;
-        ctx.strokeStyle = isSelOrHov
-          ? '#ffffff'
-          : toRgba(accentCol, (isHub ? 0.55 : 0.32) * labelAlpha);
-        ctx.stroke();
-
-        // Optional TOPIC/CLUSTER/H1/H2/H3 badge inside pill
-        let textStartX = pillX + 7;
-        ctx.textBaseline = 'middle';
-        if (tagPrefix) {
-          ctx.fillStyle = toRgba(accentCol, labelAlpha);
-          ctx.font = `700 ${Math.max(9.5, fontSize - 1.5)}px "DM Mono", monospace`;
-          ctx.fillText(tagPrefix, textStartX, pillY + pillH / 2 + 0.5);
-          textStartX += tagW;
-          ctx.font = `600 ${fontSize}px Inter, -apple-system, sans-serif`;
+        ctx.textAlign = align;
+        const halo = (str: string, yy: number) => {
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = toRgba(cSurface, 0.9 * fade);
+          ctx.strokeText(str, x, yy);
+        };
+        if (tag) {
+          ctx.font = tagFont;
+          (ctx as any).letterSpacing = '1.2px';
+          halo(tag, py - 7);
+          ctx.fillStyle = toRgba(cFaint, fade);
+          ctx.fillText(tag, x, py - 7);
+          (ctx as any).letterSpacing = '0px';
+          ctx.font = nameFont;
+          halo(text, py + 7);
+          ctx.fillStyle = toRgba(cText, fade);
+          ctx.fillText(text, x, py + 7);
+        } else {
+          ctx.font = nameFont;
+          halo(text, py);
+          ctx.fillStyle = toRgba(hot ? cText : cMuted, fade);
+          ctx.fillText(text, x, py);
         }
-
-        // Main label text
-        ctx.fillStyle = `rgba(240, 246, 255, ${labelAlpha.toFixed(3)})`;
-        ctx.fillText(textStr, textStartX, pillY + pillH / 2 + 0.5);
-        ctx.restore();
       });
-
+      ctx.textAlign = 'left';
       ctx.restore();
     };
 
     const hitTest = (mx: number, my: number): GraphNode | null => {
-      // Search front-to-back (lowest pz first)
       const frontFirst = [...nodes].sort((a, b) => a._pz! - b._pz!);
       for (const n of frontFirst) {
-        const sr = visualRadius(n, n._ps!) + 6;
+        const sr = Math.max(9, visualRadius(n, n._ps!) + 5);
         const dx = mx - n._px!;
         const dy = my - n._py!;
         if (dx * dx + dy * dy <= sr * sr) return n;
@@ -803,13 +936,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       Object.assign(camTarget, to);
       velYaw = 0;
       velPitch = 0;
-      camAnim = {
-        start: performance.now(),
-        duration,
-        ease,
-        from: { ...cam3d },
-        to,
-      };
+      camAnim = { start: performance.now(), duration, ease, from: { ...cam3d }, to };
       dirty = true;
     };
 
@@ -829,8 +956,6 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         n._py >= H * 0.12 &&
         n._py <= H * 0.78;
       const alreadyFront = rHoriz < 10 || (zView < 0 && frontAngle <= 0.62);
-
-      // Don't jerk the camera if the clicked node is already cleanly at the front
       if (alreadyFront && inFrame) return;
 
       const targetYaw = rHoriz > 8 ? -Math.atan2(n.z!, n.x!) - Math.PI / 2 : cam3d.yaw;
@@ -838,12 +963,10 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       const targetPitch = cam3d.pitch * 0.3 + idealPitch * 0.7;
       const targetZoom = cam3d.zoom < 0.9 ? 1.05 : cam3d.zoom;
 
-      // Keep overall 3D constellation centered when orbiting, but pan just enough so node + pill label fit cleanly
       const baseFocusW =
         targetZoom <= 1.35 ? 0.22 : Math.min(0.88, 0.22 + (targetZoom - 1.35) * 0.38);
       const candWeights = [baseFocusW, 0.55, 0.85, 1.0].filter((w, i, arr) => i === 0 || w > arr[i - 1]);
       let chosen = { tx: n.x! * baseFocusW, ty: n.y! * baseFocusW, tz: n.z! * baseFocusW };
-
       const tcy = Math.cos(targetYaw);
       const tsy = Math.sin(targetYaw);
       const tcp = Math.cos(targetPitch);
@@ -859,20 +982,10 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         };
         const p = projectPt(n.x!, n.y!, n.z!, tcy, tsy, tcp, tsp, probeCam);
         chosen = { tx: probeCam.tx, ty: probeCam.ty, tz: probeCam.tz };
-        if (p.px >= W * 0.16 && p.px <= W * 0.84 && p.py >= H * 0.18 && p.py <= H * 0.74) {
-          break;
-        }
+        if (p.px >= W * 0.16 && p.px <= W * 0.84 && p.py >= H * 0.18 && p.py <= H * 0.74) break;
       }
-
       animateTo(
-        {
-          yaw: targetYaw,
-          pitch: targetPitch,
-          zoom: targetZoom,
-          tx: chosen.tx,
-          ty: chosen.ty,
-          tz: chosen.tz,
-        },
+        { yaw: targetYaw, pitch: targetPitch, zoom: targetZoom, ...chosen },
         'inOut',
         undefined,
         n._px
@@ -884,13 +997,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         const desiredYaw =
           Math.hypot(n.x!, n.z!) > 8 ? -Math.atan2(n.z!, n.x!) - Math.PI / 2 : cam3d.yaw;
         animateTo(
-          {
-            tx: n.x!,
-            ty: n.y!,
-            tz: n.z!,
-            zoom: Math.max(cam3d.zoom, 1.85),
-            yaw: desiredYaw,
-          },
+          { tx: n.x!, ty: n.y!, tz: n.z!, zoom: Math.max(cam3d.zoom, 1.85), yaw: desiredYaw },
           'inOut',
           undefined,
           n._px
@@ -900,49 +1007,73 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       }
     };
 
-    // Shared camera-space to world-target displacement helper
     const shiftCamTargetByCamXY = (ux: number, uy: number) => {
-      const cy = Math.cos(cam3d.yaw);
-      const sy = Math.sin(cam3d.yaw);
-      const cp = Math.cos(cam3d.pitch);
-      const sp = Math.sin(cam3d.pitch);
+      const w = camToWorld(ux, uy);
       const maxT = R * 1.8;
-      cam3d.tx = Math.max(-maxT, Math.min(maxT, cam3d.tx + (ux * cy - uy * sy * sp)));
-      cam3d.ty = Math.max(-maxT, Math.min(maxT, cam3d.ty + uy * cp));
-      cam3d.tz = Math.max(-maxT, Math.min(maxT, cam3d.tz - (ux * sy + uy * cy * sp)));
+      cam3d.tx = Math.max(-maxT, Math.min(maxT, cam3d.tx + w.x));
+      cam3d.ty = Math.max(-maxT, Math.min(maxT, cam3d.ty + w.y));
+      cam3d.tz = Math.max(-maxT, Math.min(maxT, cam3d.tz + w.z));
       camTarget.tx = cam3d.tx;
       camTarget.ty = cam3d.ty;
       camTarget.tz = cam3d.tz;
     };
 
-    // Pointer Interaction (default Move/pan like Tree view; Rotate toggle or Shift/Right-drag for 3D orbit)
-    let dragMode: 'orbit' | 'pan' | null = null;
+    /** Moves a node (and the anchors of everything it carries) by a screen-space delta. */
+    const dragBy = (n: GraphNode, dxPx: number, dyPx: number) => {
+      const s = baseScale * cam3d.zoom * (n._ps || 1);
+      const w = camToWorld(dxPx / s, dyPx / s);
+      n.x! += w.x;
+      n.y! += w.y;
+      n.z! += w.z;
+      const move = (id: string) => {
+        const a = anchor.get(id);
+        if (a) {
+          a.x += w.x;
+          a.y += w.y;
+          a.z += w.z;
+        }
+      };
+      move(n.id);
+      carriedBy(n).forEach((c) => move(c.id));
+      wake();
+    };
+
+    // ---------------------------------------------------------------- Pointer interaction
+    // Drag a node to pull it (its keywords follow on springs). Drag empty space to rotate
+    // (or move, with the Move tool). Shift/right-drag swaps rotate and move.
+    let dragMode: 'orbit' | 'pan' | 'node' | null = null;
+    let pressedNode: GraphNode | null = null;
     let lastX = 0;
     let lastY = 0;
     let moved = 0;
+
+    const idleCursor = () => (dragTool3d === 'pan' ? 'move' : 'grab');
 
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     canvas.addEventListener('pointerdown', (e: PointerEvent) => {
       canvas.setPointerCapture(e.pointerId);
+      const rect = canvas.getBoundingClientRect();
       const wantsAlt = e.button === 2 || e.button === 1 || e.shiftKey;
-      dragMode =
-        dragTool3d === 'pan'
-          ? wantsAlt
-            ? 'orbit'
-            : 'pan'
-          : wantsAlt
-            ? 'pan'
-            : 'orbit';
+      pressedNode = !wantsAlt && e.button === 0 ? hitTest(e.clientX - rect.left, e.clientY - rect.top) : null;
+      if (pressedNode) {
+        dragMode = 'node';
+      } else {
+        dragMode =
+          dragTool3d === 'pan' ? (wantsAlt ? 'orbit' : 'pan') : wantsAlt ? 'pan' : 'orbit';
+      }
       lastX = e.clientX;
       lastY = e.clientY;
       moved = 0;
       velYaw = 0;
       velPitch = 0;
       camAnim = null;
+      autoOrbitPaused = true;
       canvas.classList.toggle('is-panning', dragMode === 'pan');
       canvas.classList.toggle('is-dragging', dragMode === 'orbit');
     });
+
+    let autoOrbitPaused = false;
 
     canvas.addEventListener('pointermove', (e: PointerEvent) => {
       const rect = canvas.getBoundingClientRect();
@@ -956,7 +1087,15 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         lastY = e.clientY;
         moved += Math.hypot(dx, dy);
 
-        if (dragMode === 'orbit') {
+        if (dragMode === 'node' && pressedNode) {
+          if (moved < 4) return;
+          if (!dragNode) {
+            dragNode = pressedNode;
+            canvas.classList.add('is-grabbing');
+            canvas.style.cursor = 'grabbing';
+          }
+          dragBy(dragNode, dx, dy);
+        } else if (dragMode === 'orbit') {
           const dYaw = dx * 0.0075;
           const dPitch = dy * 0.0075;
           cam3d.yaw += dYaw;
@@ -965,8 +1104,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
           camTarget.pitch = cam3d.pitch;
           velYaw = dYaw * 0.85;
           velPitch = dPitch * 0.85;
-        } else {
-          // 1:1 screen-plane drag in world coordinates
+        } else if (dragMode === 'pan') {
           const scale = 1 / (baseScale * cam3d.zoom);
           shiftCamTargetByCamXY(-dx * scale, -dy * scale);
         }
@@ -978,38 +1116,37 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       const hit = hitTest(mx, my);
       if (hit !== hovered) {
         hovered = hit;
-        canvas.style.cursor = hit ? 'pointer' : dragTool3d === 'pan' ? 'move' : 'grab';
+        canvas.style.cursor = hit ? 'grab' : idleCursor();
         dirty = true;
       }
-      if (hit) {
-        studio.tip(e, hit);
-      } else {
-        studio.hideTip();
-      }
+      if (hit) studio.tip(e, hit);
+      else studio.hideTip();
     });
 
     const endDrag = (e: PointerEvent) => {
       if (!dragMode) return;
-      if (canvas.hasPointerCapture(e.pointerId)) {
-        canvas.releasePointerCapture(e.pointerId);
-      }
-      const wasClick = moved < 5 && e.button === 0;
+      if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
+      const wasClick = moved < 4 && e.button === 0;
+      const wasNodeDrag = !!dragNode;
       dragMode = null;
-      canvas.classList.remove('is-dragging', 'is-panning');
-      if (wasClick) {
+      dragNode = null;
+      autoOrbitPaused = false;
+      canvas.classList.remove('is-dragging', 'is-panning', 'is-grabbing');
+      canvas.style.cursor = hovered ? 'grab' : idleCursor();
+      if (wasNodeDrag) {
+        layoutEdited = true;
+        if (layoutBtn) layoutBtn.hidden = false;
+        wake(300);
+      } else if (wasClick) {
         velYaw = 0;
         velPitch = 0;
-        const rect = canvas.getBoundingClientRect();
-        const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
+        const hit = pressedNode;
         select(hit);
-        if (hit) {
-          bringToFront(hit);
-        }
-        if (hit && jumpSel) {
-          jumpSel.value = hit.type === 'kw' ? '__overview__' : hit.id;
-        }
-        dirty = true;
+        if (hit) bringToFront(hit);
+        jumpSel.value = hit && hit.type !== 'kw' ? hit.id : '__overview__';
       }
+      pressedNode = null;
+      dirty = true;
     };
 
     canvas.addEventListener('pointerup', endDrag);
@@ -1027,12 +1164,10 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       const hit = hitTest(e.clientX - rect.left, e.clientY - rect.top);
       select(hit);
       flyTo(hit);
-      if (jumpSel) {
-        jumpSel.value = hit && hit.type !== 'kw' ? hit.id : '__overview__';
-      }
+      jumpSel.value = hit && hit.type !== 'kw' ? hit.id : '__overview__';
     });
 
-    // Cursor-anchored wheel zoom so zooming magnifies the cluster under the pointer instead of pulling to center
+    // Cursor-anchored wheel zoom
     canvas.addEventListener(
       'wheel',
       (e: WheelEvent) => {
@@ -1042,8 +1177,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         const mx = e.clientX - rect.left;
         const my = e.clientY - rect.top;
         const oldZoom = cam3d.zoom;
-        const factor = Math.exp(-e.deltaY * 0.0018);
-        const newZoom = Math.max(0.35, Math.min(6, oldZoom * factor));
+        const newZoom = Math.max(0.35, Math.min(6, oldZoom * Math.exp(-e.deltaY * 0.0018)));
         if (newZoom !== oldZoom) {
           let anchorPs = 1;
           let bestD2 = 120 * 120;
@@ -1065,7 +1199,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       { passive: false }
     );
 
-    // HUD buttons
+    // HUD wiring
     jumpSel.addEventListener('change', () => {
       const val = jumpSel.value;
       if (val === '__overview__') {
@@ -1086,23 +1220,16 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       panBtn?.setAttribute('aria-pressed', String(tool === 'pan'));
       rotateBtn?.classList.toggle('on', tool === 'orbit');
       rotateBtn?.setAttribute('aria-pressed', String(tool === 'orbit'));
-      if (!hovered) canvas.style.cursor = tool === 'pan' ? 'move' : 'grab';
+      if (!hovered) canvas.style.cursor = idleCursor();
       update3dHint();
     };
     panBtn?.addEventListener('click', () => setDragTool('pan'));
     rotateBtn?.addEventListener('click', () => setDragTool('orbit'));
-    if (!hovered) canvas.style.cursor = dragTool3d === 'pan' ? 'move' : 'grab';
+    canvas.style.cursor = idleCursor();
 
     hudCtrl.querySelector('#hud3d-zin')?.addEventListener('click', () => {
-      const next: Partial<typeof CAM3D_DEFAULT> = {
-        zoom: Math.min(6, cam3d.zoom * 1.28),
-      };
-      if (
-        state.selected &&
-        Math.abs(cam3d.tx) < 1 &&
-        Math.abs(cam3d.ty) < 1 &&
-        Math.abs(cam3d.tz) < 1
-      ) {
+      const next: Partial<typeof CAM3D_DEFAULT> = { zoom: Math.min(6, cam3d.zoom * 1.28) };
+      if (state.selected && Math.abs(cam3d.tx) < 1 && Math.abs(cam3d.ty) < 1 && Math.abs(cam3d.tz) < 1) {
         const sel = byId.get(state.selected);
         if (sel && sel.id !== rootNode.id) {
           next.tx = sel.x!;
@@ -1120,6 +1247,15 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       select(null);
       flyTo(null);
     });
+    layoutBtn?.addEventListener('click', () => {
+      homeAnchor.forEach((a, id) => {
+        const cur = anchor.get(id);
+        if (cur) Object.assign(cur, a);
+      });
+      layoutEdited = false;
+      layoutBtn.hidden = true;
+      wake(360);
+    });
     const orbitBtn = hudCtrl.querySelector<HTMLButtonElement>('#hud3d-orbit');
     orbitBtn?.addEventListener('click', () => {
       autoOrbit = !autoOrbit;
@@ -1128,12 +1264,21 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
       dirty = true;
     });
 
-    // High-FPS animation loop (idle at 0% CPU when nothing moves)
+    // Animation loop (idles at 0% CPU when nothing moves)
     let rafId = 0;
+    let quietFrames = 0;
     const tick = () => {
       if (!box.isConnected) return;
-      const visible = graphPanel.classList.contains('on');
-      if (visible) {
+      if (graphPanel.classList.contains('on')) {
+        if (dragNode || simFrames > 0) {
+          const energy = physicsStep();
+          dirty = true;
+          if (!dragNode) {
+            simFrames--;
+            quietFrames = energy < 0.002 ? quietFrames + 1 : 0;
+            if (quietFrames > 20) simFrames = 0;
+          }
+        }
         if (!dragMode) {
           if (Math.abs(velYaw) > 0.0001 || Math.abs(velPitch) > 0.0001) {
             cam3d.yaw += velYaw;
@@ -1166,7 +1311,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
               Object.assign(camTarget, to);
               camAnim = null;
             }
-          } else if (autoOrbit && !hovered) {
+          } else if (autoOrbit && !hovered && !autoOrbitPaused) {
             cam3d.yaw += 0.0025;
             camTarget.yaw = cam3d.yaw;
             dirty = true;
@@ -1192,19 +1337,27 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
         .map((l) => {
           const s = l.source as GraphNode;
           const t = l.target as GraphNode;
-          const col = linkCol(l, s, t);
-          return `<line x1="${s._px!.toFixed(1)}" y1="${s._py!.toFixed(1)}" x2="${t._px!.toFixed(1)}" y2="${t._py!.toFixed(1)}" stroke="${col}" stroke-opacity="0.65" stroke-width="1.3"${l.kind === 'support' ? ' stroke-dasharray="4 4"' : ''}/>`;
+          const hub = l.kind === 'tree' && t.type !== 'kw';
+          return `<line x1="${s._px!.toFixed(1)}" y1="${s._py!.toFixed(1)}" x2="${t._px!.toFixed(1)}" y2="${t._py!.toFixed(1)}" stroke="${hub ? linkCol(l, s, t) : cText}" stroke-opacity="${hub ? 0.55 : 0.16}" stroke-width="${hub ? 1.5 : 1}"${l.kind === 'support' ? ' stroke-dasharray="4 4"' : ''}/>`;
         })
         .join('');
       const sorted = [...nodes].sort((a, b) => b._pz! - a._pz!);
       const circles = sorted
         .map((n) => {
           const r = visualRadius(n, n._ps!);
+          const col = colFor(n);
           const showLbl = !n.dup && (state.allLabels || n.type !== 'kw' || labelSet.has(n.id));
-          return `<g><circle cx="${n._px!.toFixed(1)}" cy="${n._py!.toFixed(1)}" r="${r.toFixed(1)}" fill="${colFor(n)}"/>${showLbl ? `<text x="${n._px!.toFixed(1)}" y="${(n._py! + r + 14).toFixed(1)}" text-anchor="middle" fill="#f0f6ff" font-size="11">${esc(trunc(n.label, 28))}</text>` : ''}</g>`;
+          const mark =
+            n.type === 'kw'
+              ? `<circle cx="${n._px!.toFixed(1)}" cy="${n._py!.toFixed(1)}" r="${r.toFixed(1)}" fill="${col}" stroke="${cSurface}" stroke-width="2"/>`
+              : `<circle cx="${n._px!.toFixed(1)}" cy="${n._py!.toFixed(1)}" r="${r.toFixed(1)}" fill="${cSurface}" stroke="${col}" stroke-width="2"/>`;
+          const lbl = showLbl
+            ? `<text x="${(n._px! + r + 7).toFixed(1)}" y="${(n._py! + 4).toFixed(1)}" fill="${n.type === 'kw' ? cMuted : cText}" font-size="${n.type === 'kw' ? 11 : 12.5}" font-weight="${n.type === 'kw' ? 500 : 600}" paint-order="stroke" stroke="${cSurface}" stroke-width="4">${esc(trunc(n.label, 28))}</text>`
+            : '';
+          return `<g>${mark}${lbl}</g>`;
         })
         .join('');
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="background:${css('--bg-base')};font-family:Inter,sans-serif">${lines}${circles}</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="background:${cSurface};font-family:Inter,sans-serif">${lines}${circles}</svg>`;
     };
 
     state._graph = {

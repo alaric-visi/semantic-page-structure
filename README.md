@@ -106,7 +106,7 @@ The **Keywords & Volume** view delivers a sortable telemetry table showing relev
 
 Both batch fetching and per-keyword lookups are supported, and filtered rows export cleanly to UTF-8 CSV with provenance columns preserved.
 
-![Keywords and Bing Data Table](./docs/screenshots/04-keywords-bing-table.png)
+![Keywords, Bing and seodata.dev Data Table](./docs/screenshots/04-keywords-bing-table.png)
 
 ### 6. Chrome UX Report (CrUX) Field Performance
 
@@ -116,12 +116,16 @@ The **UX Report (CrUX)** panel integrates Google's Chrome UX Report API (adapted
 - **Image LCP Sub-Parts Waterfall**: Breaks LCP latency down into Time to First Byte, Resource Load Delay, Resource Load Duration and Element Render Delay alongside Image vs Text splits.
 - **Traffic Splits and Comparisons**: Visualises form factor and navigation type fractions, compares **Phone vs Desktop** or arbitrary **Compare A / B** URLs/origins, supports automatic `404` URL-to-Origin fallback and exports clean Markdown or JSON.
 
+![Chrome UX Report (CrUX) Field Performance](./docs/screenshots/08-ux-report-crux.png)
+
 ### 7. Text Outline, Raw JSON and JSON Grid View
 
 Switch to **Text Outline** to inspect and export the full document hierarchy in three formats:
 - **Plain Text**: ASCII indented cluster tree and heading hierarchy ready to drop into content briefs or tickets.
 - **Raw JSON**: Syntax-highlighted structural payload (`page`, `top_keywords`, `topic_clusters`, nested `heading_hierarchy` and `issues`) synced with any fetched Bing or seodata.dev telemetry.
 - **JSON Grid View**: Powered by the framework-agnostic `JSONGrid` engine from [`alaric-visi/json-grid-view`](https://github.com/alaric-visi/json-grid-view), rendering flat object arrays as sortable data tables or cards with content-aware column sizing (`measureColumnSizing`) so long URLs, headings and nested sub-tables expand cleanly instead of compressing text vertically. Includes tree search, depth expansion, copyable `JS Path` / `JSONPath` / `jq` expressions and formula-safe array CSV exports.
+
+![Text Outline JSON Grid View](./docs/screenshots/09-json-grid-view.png)
 
 ### 8. Written Audit Report and Brief Exports
 

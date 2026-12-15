@@ -137,8 +137,8 @@ export function createReportView(studio: Studio) {
         <span class="sev" style="background:rgba(0,229,255,0.18);color:var(--accent);border-color:rgba(0,229,255,0.4)">CITATION</span>
         Bing search volume data cited in this report is sourced from the <b>Microsoft Bing Webmaster Tools API</b> (<code>GetKeywordStats</code>). Metrics reflect organic search query impressions across the Bing network.
       </div>
-      <div class="issue" style="border-left-color:#34d399;background:rgba(16,185,129,0.06);margin-bottom:16px">
-        <span class="sev" style="background:rgba(16,185,129,0.18);color:#6ee7b7;border-color:rgba(52,211,153,0.4)">CITATION</span>
+      <div class="issue" style="border-left-color:var(--ok);background:rgba(156,193,74,0.06);margin-bottom:16px">
+        <span class="sev" style="background:rgba(156,193,74,0.16);color:#b5d27a;border-color:rgba(156,193,74,0.4)">CITATION</span>
         Monthly search volume, USD CPC, and competition metrics labelled <code>seodata</code> are sourced from the <b>seodata.dev API</b> (<code>GET /v1/keyword</code>).
       </div>
 
