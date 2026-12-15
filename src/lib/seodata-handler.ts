@@ -4,19 +4,10 @@
  * or the anonymous tier when explicitly opted in.
  */
 
+import { jsonResponse, upstreamStatus } from './http-json';
+import { FetchError, safeApiFetch, validateSafeUrl } from './safe-fetch';
+
 const DEFAULT_SEODATA_ENDPOINT = 'https://api.seodata.dev/v1/keyword';
-
-const JSON_HEADERS: Record<string, string> = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'no-store',
-};
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: JSON_HEADERS,
-  });
-}
 
 function resolveSeodataEndpoint(customEndpoint?: string): string | null {
   const raw = (customEndpoint || '').trim();
@@ -40,6 +31,15 @@ export interface SeodataParsedMetric {
   country: string;
 }
 
+/** Accepts numbers and numeric strings; anything else (including '') is null. */
+function toFiniteNumber(v: unknown): number | null {
+  if (typeof v === 'number') return v;
+  if (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v))) {
+    return Number(v);
+  }
+  return null;
+}
+
 function parseUpstreamMetric(
   json: Record<string, unknown>,
   fallbackKeyword: string,
@@ -49,39 +49,16 @@ function parseUpstreamMetric(
     json.data && typeof json.data === 'object' ? json.data : json
   ) as Record<string, unknown>;
 
-  const rawVol =
-    data.search_volume ??
-    data.volume ??
-    data.monthly_volume ??
-    data.monthly_search_volume;
-  const volNum =
-    typeof rawVol === 'number'
-      ? rawVol
-      : typeof rawVol === 'string' && rawVol.trim() !== '' && Number.isFinite(Number(rawVol))
-        ? Number(rawVol)
-        : null;
-
-  const rawCpc = data.cpc;
-  const cpcNum =
-    typeof rawCpc === 'number'
-      ? rawCpc
-      : typeof rawCpc === 'string' && Number.isFinite(Number(rawCpc))
-        ? Number(rawCpc)
-        : null;
-
-  const rawComp = data.competition;
-  const compNum =
-    typeof rawComp === 'number'
-      ? rawComp
-      : typeof rawComp === 'string' && Number.isFinite(Number(rawComp))
-        ? Number(rawComp)
-        : null;
-
   return {
     keyword: String(data.keyword || fallbackKeyword),
-    volume: volNum,
-    cpc: cpcNum,
-    competition: compNum,
+    volume: toFiniteNumber(
+      data.search_volume ??
+        data.volume ??
+        data.monthly_volume ??
+        data.monthly_search_volume
+    ),
+    cpc: toFiniteNumber(data.cpc),
+    competition: toFiniteNumber(data.competition),
     country: String(data.country || fallbackCountry),
   };
 }
@@ -111,6 +88,21 @@ export async function handleSeodataVolumeRequest(
     return jsonResponse({ error: 'Invalid seodata.dev endpoint URL.' }, 400);
   }
 
+  // A user-supplied endpoint must be a public host, and every request to it
+  // goes through safeApiFetch so it cannot be used to reach internal services.
+  const isCustom = endpoint !== DEFAULT_SEODATA_ENDPOINT;
+  if (isCustom) {
+    try {
+      await validateSafeUrl(endpoint);
+    } catch (err) {
+      if (err instanceof FetchError) {
+        return jsonResponse({ error: `Custom endpoint rejected: ${err.message}` }, err.statusCode);
+      }
+      throw err;
+    }
+  }
+  const upstreamFetch = isCustom ? safeApiFetch : fetch;
+
   const country = (payload.country || 'us').trim().toLowerCase() || 'us';
   const headers: Record<string, string> = { Accept: 'application/json' };
   if (apiKey) {
@@ -120,7 +112,7 @@ export async function handleSeodataVolumeRequest(
   if (payload.action === 'test') {
     try {
       const testUrl = `${endpoint}?q=seo&country=${encodeURIComponent(country)}`;
-      const res = await fetch(testUrl, { method: 'GET', headers });
+      const res = await upstreamFetch(testUrl, { method: 'GET', headers });
       if (!res.ok) {
         const errBody = (await res.json().catch(() => ({}))) as {
           error?: string;
@@ -136,7 +128,7 @@ export async function handleSeodataVolumeRequest(
                 `seodata.dev returned HTTP ${res.status}: ${res.statusText}`;
         return jsonResponse(
           { error: msg },
-          res.status >= 400 && res.status < 600 ? res.status : 400,
+          upstreamStatus(res.status),
         );
       }
 
@@ -178,7 +170,7 @@ export async function handleSeodataVolumeRequest(
       slice.map(async (kw) => {
         try {
           const url = `${endpoint}?q=${encodeURIComponent(kw)}&country=${encodeURIComponent(country)}`;
-          const res = await fetch(url, { method: 'GET', headers });
+          const res = await upstreamFetch(url, { method: 'GET', headers });
           if (res.status === 429) {
             stopReason = 'rate_limit';
             return;

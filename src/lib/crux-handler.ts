@@ -4,6 +4,8 @@
  * so no server-side secret environment variables are required.
  */
 
+import { jsonResponse, upstreamStatus } from './http-json';
+
 const RECORD_ENDPOINT = 'https://chromeuxreport.googleapis.com/v1/records:queryRecord';
 const HISTORY_ENDPOINT = 'https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord';
 
@@ -25,16 +27,6 @@ const LCP_SUBPART_METRICS = [
 ];
 
 const VALID_FORM_FACTORS = new Set(['', 'PHONE', 'DESKTOP', 'TABLET']);
-
-function jsonResponse(body: unknown, status = 200, cacheControl = 'no-store'): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': cacheControl,
-    },
-  });
-}
 
 function normalizeTarget(raw: string): URL | null {
   const trimmed = raw.trim();
@@ -117,7 +109,7 @@ export async function handleCruxRequest(request: Request): Promise<Response> {
               message: errMsg,
             },
           },
-          testRes.status >= 400 && testRes.status < 600 ? testRes.status : 400,
+          upstreamStatus(testRes.status),
         );
       }
 
@@ -271,7 +263,6 @@ export async function handleCruxRequest(request: Request): Promise<Response> {
         },
       },
       200,
-      'no-store',
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unexpected network error';

@@ -146,12 +146,17 @@ export const CRUX_METRIC_BY_KEY: Record<string, CruxMetricDef> = Object.fromEntr
 
 const cruxSessionCache = new Map<string, CruxApiResponse>();
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+/** Escapes text for use in HTML content and in single- or double-quoted attributes. */
 export function escHtml(s: unknown): string {
-  return String(s ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+  return String(s ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
 }
 
 export function toNum(v: number | string | null | undefined): number | null {
@@ -269,45 +274,9 @@ export async function testCruxKey(config: CruxApiConfig): Promise<CruxTestRespon
         errData?.error?.message ||
         `CrUX API verification failed (HTTP ${res.status}). Check that Chrome UX Report API is enabled.`,
     };
-  } catch {
-    // Fallback to direct Google CrUX API call when running on a pure static host
-  }
-
-  try {
-    const directRes = await fetch(
-      `https://chromeuxreport.googleapis.com/v1/records:queryRecord?key=${encodeURIComponent(key)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          origin: 'https://web.dev',
-          metrics: ['largest_contentful_paint'],
-        }),
-      },
-    );
-    const latencyMs = Math.round(performance.now() - start);
-    if (directRes.ok) {
-      const json = (await directRes.json()) as {
-        record?: { metrics?: { largest_contentful_paint?: { percentiles?: { p75?: number } } } };
-      };
-      return {
-        ok: true,
-        message: 'Google CrUX API key verified directly.',
-        latencyMs,
-        lcpMs: json?.record?.metrics?.largest_contentful_paint?.percentiles?.p75 ?? null,
-        citation: 'Source: Google Chrome UX Report (CrUX) API',
-      };
-    }
-    const errJson = (await directRes.json().catch(() => ({}))) as {
-      error?: { message?: string };
-    };
-    return {
-      ok: false,
-      message: errJson?.error?.message || `HTTP ${directRes.status}: ${directRes.statusText}`,
-    };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    return { ok: false, message: `Connection failed: ${msg}` };
+    return { ok: false, message: `Could not reach the CrUX API proxy: ${msg}` };
   }
 }
 

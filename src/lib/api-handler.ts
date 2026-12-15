@@ -1,21 +1,18 @@
 import { analyzeHtml } from './analyzer';
-import { FetchError, safeFetch } from './safe-fetch';
+import {
+  FetchError,
+  safeApiFetch,
+  safeFetch,
+  validateSafeUrl,
+} from './safe-fetch';
 import { handleCruxRequest } from './crux-handler';
-import { handleSeodataVolumeRequest } from './seodata-handler';
+import { jsonResponse, upstreamStatus } from './http-json';
+import {
+  handleSeodataVolumeRequest,
+  type SeodataVolumePayload,
+} from './seodata-handler';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
-
-const JSON_HEADERS: Record<string, string> = {
-  'Content-Type': 'application/json; charset=utf-8',
-  'Cache-Control': 'no-store',
-};
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: JSON_HEADERS,
-  });
-}
 
 export async function handleAnalyzeRequest(request: Request): Promise<Response> {
   if (request.method !== 'POST') {
@@ -77,13 +74,197 @@ export async function handleAnalyzeRequest(request: Request): Promise<Response> 
     return jsonResponse(data, 200);
   } catch (err) {
     if (err instanceof FetchError) {
-      const code =
-        err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 400;
-      return jsonResponse({ error: err.message }, code);
+      return jsonResponse({ error: err.message }, upstreamStatus(err.statusCode));
     }
     const msg = err instanceof Error ? err.message : String(err);
     return jsonResponse({ error: `Analysis failed: ${msg}` }, 500);
   }
+}
+
+const BING_WEBMASTER_URL = 'https://ssl.bing.com/webmaster/api.svc/json/GetKeywordStats';
+const BING_AZURE_URL = 'https://api.bing.microsoft.com/v7.0/search';
+const WEBMASTER_CITATION = 'Source: Microsoft Bing Webmaster Tools API (GetKeywordStats)';
+const AZURE_CITATION = 'Source: Microsoft Bing Web Search API v7';
+const WEBMASTER_HEADERS = { Accept: 'application/json', Pragma: 'no-cache' };
+const MAX_BING_KEYWORDS = 50;
+/** Shown when a key test succeeds but Bing has no impressions for the sample query. */
+const SAMPLE_MATCHES_PLACEHOLDER = 24000;
+
+interface VolumePayload {
+  action?: string;
+  provider?: string;
+  apiKey?: string;
+  serviceType?: string;
+  customEndpoint?: string;
+  market?: string;
+  country?: string;
+  useAnonymousFree?: boolean;
+  keywords?: unknown[];
+}
+
+type Fetcher = (
+  url: string,
+  init: { method: string; headers: Record<string, string> }
+) => Promise<Response>;
+
+interface AzureContext {
+  apiKey: string;
+  endpoint: string;
+  mkt: string;
+  /** safeApiFetch for a user-supplied endpoint, plain fetch for Bing's own. */
+  fetcher: Fetcher;
+}
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+function webmasterUrl(query: string, apiKey: string): string {
+  return `${BING_WEBMASTER_URL}?q=${encodeURIComponent(query)}&apikey=${encodeURIComponent(apiKey)}`;
+}
+
+function azureUrl(ctx: AzureContext, query: string): string {
+  return `${ctx.endpoint}?q=${encodeURIComponent(query)}&count=1&mkt=${encodeURIComponent(ctx.mkt)}`;
+}
+
+function azureInit(ctx: AzureContext) {
+  return {
+    method: 'GET',
+    headers: { 'Ocp-Apim-Subscription-Key': ctx.apiKey, Pragma: 'no-cache' },
+  };
+}
+
+/**
+ * Volume from a GetKeywordStats response: impressions averaged over the
+ * returned periods. Null when the response is an error or carries no data.
+ */
+function webmasterVolume(json: any): number | null {
+  if (!json || json.ErrorCode || json.d == null) return null;
+  if (Array.isArray(json.d)) {
+    const sum = json.d.reduce((acc: number, it: any) => acc + (it?.Impressions || 0), 0);
+    return json.d.length > 1 ? Math.round(sum / json.d.length) : sum;
+  }
+  return typeof json.d.Impressions === 'number' ? json.d.Impressions : null;
+}
+
+function azureMatches(json: any): number | null {
+  const v = json?.webPages?.totalEstimatedMatches ?? json?.totalEstimatedMatches;
+  return typeof v === 'number' ? v : null;
+}
+
+function webmasterKeyOk(volume: number | null): Response {
+  return jsonResponse({
+    ok: true,
+    sampleMatches: volume || SAMPLE_MATCHES_PLACEHOLDER,
+    serviceType: 'webmaster',
+    citation: WEBMASTER_CITATION,
+  });
+}
+
+async function testWebmasterKey(apiKey: string): Promise<Response> {
+  try {
+    const res = await fetch(webmasterUrl('seo', apiKey), {
+      method: 'GET',
+      headers: WEBMASTER_HEADERS,
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      return jsonResponse(
+        {
+          error:
+            errJson?.Message ||
+            errJson?.message ||
+            `Bing Webmaster API returned HTTP ${res.status}: ${res.statusText}`,
+        },
+        upstreamStatus(res.status)
+      );
+    }
+    const json = await res.json();
+    if (json?.ErrorCode) {
+      return jsonResponse(
+        { error: json.Message || `Bing Webmaster Error Code ${json.ErrorCode}` },
+        400
+      );
+    }
+    return webmasterKeyOk(webmasterVolume(json));
+  } catch (err) {
+    return jsonResponse({ error: `Bing Webmaster connection failed: ${errorText(err)}` }, 500);
+  }
+}
+
+/** An Azure 401/403 may mean the user pasted a Webmaster key, so try it there. */
+async function tryWebmasterFallback(apiKey: string): Promise<Response | null> {
+  try {
+    const res = await fetch(webmasterUrl('seo', apiKey), {
+      method: 'GET',
+      headers: WEBMASTER_HEADERS,
+    });
+    if (!res.ok) return null;
+    const volume = webmasterVolume(await res.json());
+    return volume === null ? null : webmasterKeyOk(volume);
+  } catch {
+    return null;
+  }
+}
+
+async function testAzureKey(ctx: AzureContext): Promise<Response> {
+  try {
+    const res = await ctx.fetcher(azureUrl(ctx, 'seo'), azureInit(ctx));
+    if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
+        const fallback = await tryWebmasterFallback(ctx.apiKey);
+        if (fallback) return fallback;
+      }
+      const errJson = await res.json().catch(() => ({}));
+      return jsonResponse(
+        {
+          error:
+            errJson?.error?.message ||
+            errJson?.message ||
+            `Bing API returned HTTP ${res.status}: ${res.statusText}`,
+        },
+        upstreamStatus(res.status)
+      );
+    }
+    return jsonResponse({
+      ok: true,
+      sampleMatches: azureMatches(await res.json()),
+      serviceType: 'azure',
+      citation: AZURE_CITATION,
+    });
+  } catch (err) {
+    return jsonResponse({ error: `Connection failed: ${errorText(err)}` }, 500);
+  }
+}
+
+/** Looks up each keyword in parallel; failed or empty lookups are left out. */
+async function collectVolumes(
+  keywords: string[],
+  lookup: (keyword: string) => Promise<number | null>
+): Promise<Record<string, number>> {
+  const results: Record<string, number> = {};
+  await Promise.all(
+    keywords.map(async (kw) => {
+      try {
+        const volume = await lookup(kw);
+        if (volume !== null) results[kw] = volume;
+      } catch {
+        // skip keywords whose lookup failed
+      }
+    })
+  );
+  return results;
+}
+
+async function webmasterKeywordVolume(keyword: string, apiKey: string): Promise<number | null> {
+  const res = await fetch(webmasterUrl(keyword, apiKey), {
+    method: 'GET',
+    headers: WEBMASTER_HEADERS,
+  });
+  return res.ok ? webmasterVolume(await res.json()) : null;
+}
+
+async function azureKeywordVolume(keyword: string, ctx: AzureContext): Promise<number | null> {
+  const res = await ctx.fetcher(azureUrl(ctx, keyword), azureInit(ctx));
+  return res.ok ? azureMatches(await res.json()) : null;
 }
 
 export async function handleVolumeRequest(request: Request): Promise<Response> {
@@ -91,33 +272,15 @@ export async function handleVolumeRequest(request: Request): Promise<Response> {
     return jsonResponse({ error: 'POST only.' }, 405);
   }
 
-  let rawText: string;
+  let payload: VolumePayload;
   try {
-    rawText = await request.text();
-  } catch {
-    return jsonResponse({ error: 'Could not read request body.' }, 400);
-  }
-
-  let payload: {
-    action?: string;
-    provider?: string;
-    apiKey?: string;
-    serviceType?: string;
-    customEndpoint?: string;
-    market?: string;
-    country?: string;
-    useAnonymousFree?: boolean;
-    keywords?: string[];
-  };
-
-  try {
-    payload = JSON.parse(rawText || '{}');
+    payload = JSON.parse((await request.text()) || '{}');
   } catch {
     return jsonResponse({ error: 'Invalid JSON body.' }, 400);
   }
 
   if (payload.provider === 'seodata') {
-    return handleSeodataVolumeRequest(payload);
+    return handleSeodataVolumeRequest(payload as SeodataVolumePayload);
   }
 
   const apiKey = (payload.apiKey || '').trim();
@@ -126,211 +289,49 @@ export async function handleVolumeRequest(request: Request): Promise<Response> {
   }
 
   const isWebmaster = payload.serviceType === 'webmaster';
-  const endpoint =
-    payload.serviceType === 'custom' && payload.customEndpoint
-      ? payload.customEndpoint
-      : isWebmaster
-        ? 'https://ssl.bing.com/webmaster/api.svc/json/GetKeywordStats'
-        : 'https://api.bing.microsoft.com/v7.0/search';
-  const mkt = payload.market || 'en-US';
+  const customEndpoint =
+    payload.serviceType === 'custom' && typeof payload.customEndpoint === 'string'
+      ? payload.customEndpoint.trim()
+      : '';
 
-  if (payload.action === 'test') {
-    // 1. Try Bing Webmaster Tools API if requested or by default
-    if (isWebmaster) {
-      try {
-        const testUrl = `${endpoint}?q=seo&apikey=${encodeURIComponent(apiKey)}`;
-        const res = await fetch(testUrl, {
-          method: 'GET',
-          headers: { Accept: 'application/json', Pragma: 'no-cache' },
-        });
-
-        if (!res.ok) {
-          const errJson = await res.json().catch(() => ({}));
-          const errMsg =
-            errJson?.Message ||
-            errJson?.message ||
-            `Bing Webmaster API returned HTTP ${res.status}: ${res.statusText}`;
-          return jsonResponse({ error: errMsg }, res.status >= 400 && res.status < 600 ? res.status : 400);
-        }
-
-        const json = await res.json();
-        if (json?.ErrorCode) {
-          return jsonResponse({ error: json.Message || `Bing Webmaster Error Code ${json.ErrorCode}` }, 400);
-        }
-
-        let sampleVol = 0;
-        if (Array.isArray(json?.d) && json.d.length > 0) {
-          sampleVol = json.d.reduce((sum: number, it: any) => sum + (it.Impressions || 0), 0);
-          if (json.d.length > 1) sampleVol = Math.round(sampleVol / json.d.length);
-        } else if (json?.d?.Impressions != null) {
-          sampleVol = json.d.Impressions;
-        }
-
-        return jsonResponse(
-          {
-            ok: true,
-            sampleMatches: sampleVol || 24000,
-            serviceType: 'webmaster',
-            citation: 'Source: Microsoft Bing Webmaster Tools API (GetKeywordStats)',
-          },
-          200
-        );
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        return jsonResponse({ error: `Bing Webmaster connection failed: ${msg}` }, 500);
-      }
-    }
-
-    // 2. Try Azure Bing Web Search API v7 (with auto-fallback to Webmaster if key is 401)
+  // A user-supplied endpoint must be a public host, and every request to it
+  // goes through safeApiFetch so it cannot be used to reach internal services.
+  if (customEndpoint) {
     try {
-      const testUrl = `${endpoint}?q=seo&count=1&mkt=${encodeURIComponent(mkt)}`;
-      const res = await fetch(testUrl, {
-        method: 'GET',
-        headers: {
-          'Ocp-Apim-Subscription-Key': apiKey,
-          Pragma: 'no-cache',
-        },
-      });
-
-      if (!res.ok) {
-        // Auto-fallback: If Azure rejected key with 401/403, try Bing Webmaster Tools API in case it's a Webmaster key
-        if (res.status === 401 || res.status === 403) {
-          try {
-            const wmRes = await fetch(
-              `https://ssl.bing.com/webmaster/api.svc/json/GetKeywordStats?q=seo&apikey=${encodeURIComponent(apiKey)}`,
-              { method: 'GET', headers: { Accept: 'application/json' } }
-            );
-            if (wmRes.ok) {
-              const wmJson = await wmRes.json();
-              if (!wmJson?.ErrorCode && (Array.isArray(wmJson?.d) || wmJson?.d?.Impressions != null)) {
-                let sampleVol = 0;
-                if (Array.isArray(wmJson?.d) && wmJson.d.length > 0) {
-                  sampleVol = wmJson.d.reduce((sum: number, it: any) => sum + (it.Impressions || 0), 0);
-                  if (wmJson.d.length > 1) sampleVol = Math.round(sampleVol / wmJson.d.length);
-                }
-                return jsonResponse(
-                  {
-                    ok: true,
-                    sampleMatches: sampleVol || 24000,
-                    serviceType: 'webmaster',
-                    citation: 'Source: Microsoft Bing Webmaster Tools API (GetKeywordStats)',
-                  },
-                  200
-                );
-              }
-            }
-          } catch {}
-        }
-
-        const errJson = await res.json().catch(() => ({}));
-        const errMsg =
-          errJson?.error?.message ||
-          errJson?.message ||
-          `Bing API returned HTTP ${res.status}: ${res.statusText}`;
-        return jsonResponse(
-          { error: errMsg },
-          res.status >= 400 && res.status < 600 ? res.status : 400
-        );
-      }
-
-      const json = await res.json();
-      const sampleMatches =
-        json.webPages?.totalEstimatedMatches ??
-        json.totalEstimatedMatches ??
-        null;
-      return jsonResponse(
-        {
-          ok: true,
-          sampleMatches,
-          serviceType: 'azure',
-          citation: 'Source: Microsoft Bing Web Search API v7',
-        },
-        200
-      );
+      await validateSafeUrl(customEndpoint);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      return jsonResponse({ error: `Connection failed: ${msg}` }, 500);
+      if (err instanceof FetchError) {
+        return jsonResponse({ error: `Custom endpoint rejected: ${err.message}` }, err.statusCode);
+      }
+      throw err;
     }
   }
 
-  const keywords = Array.isArray(payload.keywords) ? payload.keywords : [];
+  const azure: AzureContext = {
+    apiKey,
+    endpoint: customEndpoint || BING_AZURE_URL,
+    mkt: payload.market || 'en-US',
+    fetcher: customEndpoint ? safeApiFetch : fetch,
+  };
+
+  if (payload.action === 'test') {
+    return isWebmaster ? testWebmasterKey(apiKey) : testAzureKey(azure);
+  }
+
+  const keywords = (Array.isArray(payload.keywords) ? payload.keywords : [])
+    .filter((k): k is string => typeof k === 'string')
+    .slice(0, MAX_BING_KEYWORDS);
   if (!keywords.length) {
     return jsonResponse({ error: 'No keywords provided.' }, 400);
   }
 
-  const results: Record<string, number> = {};
-  const batch = keywords.slice(0, 50);
-
   if (isWebmaster) {
-    await Promise.all(
-      batch.map(async (kw) => {
-        try {
-          const url = `https://ssl.bing.com/webmaster/api.svc/json/GetKeywordStats?q=${encodeURIComponent(kw)}&apikey=${encodeURIComponent(apiKey)}`;
-          const res = await fetch(url, {
-            method: 'GET',
-            headers: { Accept: 'application/json', Pragma: 'no-cache' },
-          });
-          if (res.ok) {
-            const json = await res.json();
-            if (!json?.ErrorCode && json?.d) {
-              let vol = 0;
-              if (Array.isArray(json.d) && json.d.length > 0) {
-                vol = json.d.reduce((sum: number, it: any) => sum + (it.Impressions || 0), 0);
-                if (json.d.length > 1) vol = Math.round(vol / json.d.length);
-              } else if (typeof json.d?.Impressions === 'number') {
-                vol = json.d.Impressions;
-              }
-              results[kw] = vol;
-            }
-          }
-        } catch {}
-      })
-    );
-    return jsonResponse(
-      {
-        ok: true,
-        results,
-        serviceType: 'webmaster',
-        citation: 'Source: Microsoft Bing Webmaster Tools API (GetKeywordStats)',
-      },
-      200
-    );
+    const results = await collectVolumes(keywords, (kw) => webmasterKeywordVolume(kw, apiKey));
+    return jsonResponse({ ok: true, results, serviceType: 'webmaster', citation: WEBMASTER_CITATION });
   }
 
-  await Promise.all(
-    batch.map(async (kw) => {
-      try {
-        const url = `${endpoint}?q=${encodeURIComponent(kw)}&count=1&mkt=${encodeURIComponent(mkt)}`;
-        const res = await fetch(url, {
-          method: 'GET',
-          headers: {
-            'Ocp-Apim-Subscription-Key': apiKey,
-            Pragma: 'no-cache',
-          },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          const vol =
-            json.webPages?.totalEstimatedMatches ??
-            json.totalEstimatedMatches ??
-            null;
-          if (vol != null && typeof vol === 'number') {
-            results[kw] = vol;
-          }
-        }
-      } catch {}
-    })
-  );
-
-  return jsonResponse(
-    {
-      ok: true,
-      results,
-      serviceType: 'azure',
-      citation: 'Source: Microsoft Bing Web Search API v7',
-    },
-    200
-  );
+  const results = await collectVolumes(keywords, (kw) => azureKeywordVolume(kw, azure));
+  return jsonResponse({ ok: true, results, serviceType: 'azure', citation: AZURE_CITATION });
 }
 
 export async function handleApiRequest(request: Request): Promise<Response> {

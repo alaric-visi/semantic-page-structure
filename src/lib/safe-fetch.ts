@@ -1,4 +1,7 @@
 import { lookup } from 'node:dns/promises';
+import type { LookupAddress, LookupOptions } from 'node:dns';
+import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import { UA } from './vocab';
 
@@ -76,15 +79,19 @@ export function isPublicIp(ip: string): boolean {
   return false;
 }
 
+type ResolveHost = (
+  host: string
+) => Promise<Array<{ address: string; family: number }>>;
+
+const defaultResolveHost: ResolveHost = (h) =>
+  lookup(h, { all: true, verbatim: true });
+
 /**
  * Validates URL syntax, scheme, credentials, port, hostname, and resolved IP addresses.
  */
 export async function validateSafeUrl(
   rawUrl: string,
-  resolveHost: (
-    host: string
-  ) => Promise<Array<{ address: string; family: number }>> = (h) =>
-    lookup(h, { all: true, verbatim: true })
+  resolveHost: ResolveHost = defaultResolveHost
 ): Promise<URL> {
   let parsed: URL;
   try {
@@ -176,18 +183,173 @@ function decodeHtmlBytes(bytes: Uint8Array, contentType: string): string {
   }
 }
 
+type LookupCallback = (
+  err: NodeJS.ErrnoException | null,
+  address: string | LookupAddress[],
+  family?: number
+) => void;
+
+export class BlockedAddressError extends Error {
+  public readonly code = 'EBLOCKEDADDRESS';
+  constructor() {
+    super('Hostname resolves to a private, loopback, or reserved IP address.');
+    this.name = 'BlockedAddressError';
+  }
+}
+
+/**
+ * DNS lookup used for the actual socket connection. It re-checks every
+ * resolved address at connect time, so a hostname that passed
+ * validateSafeUrl cannot be re-pointed at an internal IP between the check
+ * and the request (DNS rebinding).
+ */
+export function createPinnedLookup(resolveHost: ResolveHost = defaultResolveHost) {
+  return (
+    hostname: string,
+    options: LookupOptions,
+    callback: LookupCallback
+  ): void => {
+    resolveHost(hostname).then(
+      (addresses) => {
+        if (!addresses.length || addresses.some((a) => !isPublicIp(a.address))) {
+          callback(new BlockedAddressError(), '', 0);
+          return;
+        }
+        const wanted =
+          options.family === 4 || options.family === 'IPv4'
+            ? 4
+            : options.family === 6 || options.family === 'IPv6'
+              ? 6
+              : 0;
+        const usable = wanted
+          ? addresses.filter((a) => a.family === wanted)
+          : addresses;
+        if (!usable.length) {
+          const err: NodeJS.ErrnoException = new Error(
+            `No IPv${wanted} address for ${hostname}`
+          );
+          err.code = 'ENOTFOUND';
+          callback(err, '', 0);
+          return;
+        }
+        if (options.all) {
+          callback(null, usable);
+        } else {
+          callback(null, usable[0].address, usable[0].family);
+        }
+      },
+      (err) => callback(err, '', 0)
+    );
+  };
+}
+
+const pinnedLookup = createPinnedLookup();
+
+interface PinnedResponse {
+  status: number;
+  statusText: string;
+  headers: Headers;
+  body: Uint8Array<ArrayBuffer>;
+}
+
+/**
+ * Single HTTP(S) request (no redirects followed) whose socket can only
+ * connect to public IPs, with an overall timeout and a response size cap.
+ */
+export function pinnedRequest(
+  url: URL,
+  init: {
+    method?: string;
+    headers?: Record<string, string>;
+    body?: string;
+    timeoutMs?: number;
+    maxBytes?: number;
+    lookupFn?: ReturnType<typeof createPinnedLookup>;
+  } = {}
+): Promise<PinnedResponse> {
+  const timeoutMs = init.timeoutMs ?? TIMEOUT_MS;
+  const maxBytes = init.maxBytes ?? MAX_BYTES;
+  const transport = url.protocol === 'https:' ? https : http;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (err: Error | null, value?: PinnedResponse) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (err) {
+        req.destroy();
+        reject(err);
+      } else {
+        resolve(value!);
+      }
+    };
+
+    const req = transport.request(
+      url,
+      {
+        method: init.method ?? 'GET',
+        headers: init.headers,
+        lookup: init.lookupFn ?? pinnedLookup,
+      },
+      (res) => {
+        const headers = new Headers();
+        for (let i = 0; i + 1 < res.rawHeaders.length; i += 2) {
+          headers.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
+        }
+        if (Number(headers.get('content-length') ?? '0') > maxBytes) {
+          finish(new FetchError(`Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`, 413));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.byteLength;
+          if (total > maxBytes) {
+            finish(new FetchError(`Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`, 413));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () =>
+          finish(null, {
+            status: res.statusCode ?? 0,
+            statusText: res.statusMessage ?? '',
+            headers,
+            body: new Uint8Array(Buffer.concat(chunks)),
+          })
+        );
+        res.on('error', (err) => finish(err));
+      }
+    );
+
+    const timer = setTimeout(
+      () => finish(new FetchError(`Request timed out after ${timeoutMs / 1000}s.`, 504)),
+      timeoutMs
+    );
+
+    req.on('error', (err) => {
+      finish(
+        err instanceof BlockedAddressError
+          ? new FetchError(err.message, 403)
+          : err
+      );
+    });
+    if (init.body !== undefined) req.write(init.body);
+    req.end();
+  });
+}
+
 export async function safeFetch(
   rawUrl: string
 ): Promise<{ html: string; finalUrl: string; status: number }> {
   let currentUrl = await validateSafeUrl(rawUrl);
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    let res: Response;
+    let res: PinnedResponse;
     try {
-      res = await fetch(currentUrl.href, {
+      res = await pinnedRequest(currentUrl, {
         method: 'GET',
-        redirect: 'manual',
-        signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: {
           'User-Agent': UA,
           Accept: 'text/html,application/xhtml+xml',
@@ -195,6 +357,7 @@ export async function safeFetch(
         },
       });
     } catch (err) {
+      if (err instanceof FetchError) throw err;
       const msg = err instanceof Error ? err.message : String(err);
       throw new FetchError(`Could not fetch the page: ${msg}`, 502);
     }
@@ -210,8 +373,7 @@ export async function safeFetch(
       if (hop === MAX_REDIRECTS) {
         throw new FetchError(`Too many redirects (>${MAX_REDIRECTS}).`, 400);
       }
-      const nextRaw = new URL(location, currentUrl).href;
-      currentUrl = await validateSafeUrl(nextRaw);
+      currentUrl = await validateSafeUrl(new URL(location, currentUrl).href);
       continue;
     }
 
@@ -229,45 +391,8 @@ export async function safeFetch(
       );
     }
 
-    const contentLen = Number(res.headers.get('content-length') ?? '0');
-    if (contentLen > MAX_BYTES) {
-      throw new FetchError('Response exceeds the 5 MB size limit.', 413);
-    }
-
-    if (!res.body) {
-      return { html: '', finalUrl: currentUrl.href, status: res.status };
-    }
-
-    const reader = res.body.getReader();
-    const chunks: Uint8Array[] = [];
-    let total = 0;
-    try {
-      for (;;) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) {
-          total += value.byteLength;
-          if (total > MAX_BYTES) {
-            await reader.cancel();
-            throw new FetchError('Response exceeds the 5 MB size limit.', 413);
-          }
-          chunks.push(value);
-        }
-      }
-    } finally {
-      reader.releaseLock();
-    }
-
-    const merged = new Uint8Array(total);
-    let offset = 0;
-    for (const chunk of chunks) {
-      merged.set(chunk, offset);
-      offset += chunk.byteLength;
-    }
-
-    const html = decodeHtmlBytes(merged, ctype);
     return {
-      html,
+      html: decodeHtmlBytes(res.body, ctype),
       finalUrl: currentUrl.href,
       status: res.status,
     };
@@ -276,3 +401,26 @@ export async function safeFetch(
   throw new FetchError(`Too many redirects (>${MAX_REDIRECTS}).`, 400);
 }
 
+const API_MAX_BYTES = 1024 * 1024; // 1 MB
+const NULL_BODY_STATUSES = new Set([204, 205, 304]);
+
+/**
+ * fetch()-compatible call for user-supplied API endpoints. The URL must pass
+ * validateSafeUrl, the socket is pinned to public IPs, and redirects are
+ * refused rather than followed.
+ */
+export async function safeApiFetch(
+  rawUrl: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {}
+): Promise<Response> {
+  const url = await validateSafeUrl(rawUrl);
+  const res = await pinnedRequest(url, { ...init, maxBytes: API_MAX_BYTES });
+  if (REDIRECT_STATUSES.has(res.status)) {
+    throw new FetchError('Custom API endpoints must not redirect.', 502);
+  }
+  return new Response(NULL_BODY_STATUSES.has(res.status) ? null : res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
+}

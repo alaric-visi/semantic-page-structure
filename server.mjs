@@ -1,6 +1,6 @@
 /**
  * Standalone production Node server for Semantic Page Structure.
- * Serves the built static assets from ./dist and handles POST /api/page-structure/analyze.
+ * Serves the built static assets from ./dist and the API routes listed in src/lib/node-bridge.ts.
  *
  * Usage:
  *   npm run build
@@ -15,6 +15,8 @@ import { register } from 'tsx/esm/api';
 register();
 
 const { handleApiRequest } = await import('./src/lib/api-handler.ts');
+const { bridgeToWebHandler, isApiRoute } = await import('./src/lib/node-bridge.ts');
+const { SECURITY_HEADERS } = await import('./src/lib/security-headers.ts');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.join(__dirname, 'dist');
@@ -33,51 +35,19 @@ const MIME_TYPES = {
 
 const server = http.createServer(async (req, res) => {
   const urlPath = (req.url || '/').split('?')[0];
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    res.setHeader(name, value);
+  }
 
-  if (
-    urlPath === '/api/page-structure/analyze' ||
-    urlPath === '/api/analyze' ||
-    urlPath === '/api/keywords/volume' ||
-    urlPath === '/api/volume' ||
-    urlPath === '/api/crux'
-  ) {
-    try {
-      const chunks = [];
-      for await (const chunk of req) {
-        chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
-      }
-      const bodyBuf = Buffer.concat(chunks);
-      const headers = new Headers();
-      for (const [k, v] of Object.entries(req.headers)) {
-        if (typeof v === 'string') headers.set(k, v);
-        else if (Array.isArray(v)) headers.set(k, v.join(', '));
-      }
-      const webReq = new Request(`http://localhost:${PORT}${req.url}`, {
-        method: req.method || 'GET',
-        headers,
-        body:
-          req.method && !['GET', 'HEAD'].includes(req.method)
-            ? bodyBuf
-            : undefined,
-      });
-      const webRes = await handleApiRequest(webReq);
-      res.statusCode = webRes.status;
-      webRes.headers.forEach((val, key) => res.setHeader(key, val));
-      res.end(await webRes.text());
-    } catch (err) {
-      res.statusCode = 500;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(
-        JSON.stringify({
-          error: err instanceof Error ? err.message : 'Internal server error',
-        })
-      );
-    }
+  if (isApiRoute(urlPath)) {
+    await bridgeToWebHandler(req, res, handleApiRequest, `http://localhost:${PORT}`);
     return;
   }
 
-  let filePath = path.join(DIST_DIR, urlPath === '/' ? 'index.html' : urlPath);
-  if (!filePath.startsWith(DIST_DIR)) {
+  // Resolve inside dist/ and refuse anything that escapes it. Comparing with a
+  // trailing separator stops sibling folders such as dist-old/ from matching.
+  let filePath = path.resolve(DIST_DIR, '.' + (urlPath === '/' ? '/index.html' : urlPath));
+  if (filePath !== DIST_DIR && !filePath.startsWith(DIST_DIR + path.sep)) {
     res.statusCode = 403;
     res.end('Forbidden');
     return;
