@@ -1,9 +1,15 @@
 import './styles.css';
 import type { AnalysisResult } from './lib/types';
-import { getBingConfig, getCruxConfig, getSeodataConfig } from './lib/api-keys';
+import {
+  getBingConfig,
+  getCruxConfig,
+  getLighthouseConfig,
+  getSeodataConfig,
+} from './lib/api-keys';
 import { fetchKeywordVolumeBatch } from './lib/bing-service';
 import { fetchSeodataVolumeBatch } from './lib/seodata-service';
 import type { CruxApiResponse } from './lib/crux-service';
+import type { LighthouseReportResponse } from './lib/lighthouse-service';
 import {
   NAV_TITLES,
   attachHooks,
@@ -13,6 +19,7 @@ import {
 } from './studio/context';
 import { createReportView } from './studio/report-view';
 import { createCruxView } from './studio/crux-view';
+import { createLighthouseView } from './studio/lighthouse-view';
 import { createTextView } from './studio/text-view';
 import { createTableView } from './studio/table-view';
 import { createDetailView } from './studio/detail-view';
@@ -20,6 +27,7 @@ import { createGraphView } from './studio/graph-view';
 import { createOverviewView } from './studio/overview-view';
 import { createKeysView } from './studio/keys-view';
 import { SAMPLE_HTML, SAMPLE_URL } from './studio/sample-page';
+import { isHttpUrl } from './lib/url';
 
 // The offline fixture is large and only needed for "Load Test Data" and the
 // CrUX demo, so it is loaded on demand and kept out of the main bundle.
@@ -95,6 +103,7 @@ function initStudio(): void {
       studio.syncBingFormFromStorage();
       studio.syncCruxFormFromStorage();
       studio.syncSeodataFormFromStorage();
+      studio.syncLighthouseFormFromStorage();
       if (window.location.hash !== '#api-keys') {
         window.location.hash = 'api-keys';
       }
@@ -122,6 +131,8 @@ function initStudio(): void {
           requestAnimationFrame(() => studio.renderGraph());
         } else if (target === 'ux') {
           studio.renderCruxReport();
+        } else if (target === 'lighthouse') {
+          studio.renderLighthouseReport();
         }
       }
     }
@@ -340,14 +351,20 @@ function initStudio(): void {
     if (htmlBox) htmlBox.style.display = 'flex';
     if (toggleHtmlBtn) toggleHtmlBtn.textContent = 'Hide HTML box';
     if (inputModeBadge) inputModeBadge.textContent = 'Pasted HTML';
-    analyze();
+    void analyze(true);
   };
 
-  async function loadTestData(): Promise<void> {
-    const { getTestAnalysisData, getTestCruxData } = await loadTestFixtures();
+  async function loadTestData(lhBuildPreset = 'wordpress'): Promise<void> {
+    const {
+      getTestAnalysisData,
+      getTestCruxData,
+      getTestLighthouseData,
+    } = await loadTestFixtures();
     const testData = getTestAnalysisData();
+    const lhFixture = getTestLighthouseData(lhBuildPreset);
     const urlInput = $<HTMLInputElement>('#url');
-    const statusText = $('#status-text');
+    const lhDemoBuildSel = $<HTMLSelectElement>('#lhDemoBuildSel');
+    const lhTargetUrl = $<HTMLInputElement>('#lhTargetUrl');
     if (urlInput) urlInput.value = testData.url;
     if (htmlBox && htmlBox.style.display === 'flex') {
       htmlBox.style.display = 'none';
@@ -355,14 +372,15 @@ function initStudio(): void {
       if (inputModeBadge) inputModeBadge.textContent = 'URL Fetch';
     }
     showErr('');
-    load(testData, getTestCruxData());
-    if (statusText) statusText.textContent = 'Loaded local test data';
+    load(testData, getTestCruxData(), lhFixture);
+    if (lhDemoBuildSel) lhDemoBuildSel.value = lhBuildPreset;
+    if (lhTargetUrl && lhFixture.requestedUrl) lhTargetUrl.value = lhFixture.requestedUrl;
   }
 
   $('#demoSampleHtml')?.addEventListener('click', runInstantSample);
   $('#emptySampleBtn')?.addEventListener('click', runInstantSample);
-  $('#btnLoadTestData')?.addEventListener('click', loadTestData);
-  $('#navLoadTestData')?.addEventListener('click', loadTestData);
+  $('#btnLoadTestData')?.addEventListener('click', () => void loadTestData());
+  $('#navLoadTestData')?.addEventListener('click', () => void loadTestData());
 
   const form = $<HTMLFormElement>('#f');
   form?.addEventListener('submit', (e) => {
@@ -377,12 +395,11 @@ function initStudio(): void {
     b.style.display = m ? 'block' : 'none';
   }
 
-  async function analyze(): Promise<void> {
+  async function analyze(loadSampleTelemetry = false): Promise<void> {
     const urlInput = $<HTMLInputElement>('#url');
     const htmlInput = $<HTMLTextAreaElement>('#html');
     const goBtn = $<HTMLButtonElement>('#go');
     const loadingEl = $('#loading');
-    const statusText = $('#status-text');
 
     const url = urlInput?.value.trim() || '';
     const html =
@@ -396,7 +413,6 @@ function initStudio(): void {
     showErr('');
     if (goBtn) goBtn.disabled = true;
     if (loadingEl) loadingEl.style.display = 'inline-flex';
-    if (statusText) statusText.textContent = 'Fetching & analysing…';
 
     try {
       const r = await fetch('/api/page-structure/analyze', {
@@ -406,21 +422,28 @@ function initStudio(): void {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
-      load(j as AnalysisResult);
-      if (statusText) statusText.textContent = 'Analysis complete';
+      if (loadSampleTelemetry) {
+        const { getTestCruxData, getTestLighthouseData } = await loadTestFixtures();
+        load(j as AnalysisResult, getTestCruxData(), getTestLighthouseData());
+      } else {
+        load(j as AnalysisResult);
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       setActiveNav('analyze');
       showErr(msg);
-      if (statusText) statusText.textContent = 'Error';
     } finally {
       if (goBtn) goBtn.disabled = false;
       if (loadingEl) loadingEl.style.display = 'none';
     }
   }
 
-  /** Renders an analysis. Passing testCrux marks it as offline test data: no live API calls. */
-  function load(d: AnalysisResult, testCrux?: CruxApiResponse): void {
+  /** Renders an analysis. Passing testCrux/testLighthouse marks it as offline test data: no live API calls. */
+  function load(
+    d: AnalysisResult,
+    testCrux?: CruxApiResponse,
+    testLighthouse?: LighthouseReportResponse,
+  ): void {
     const skipAutoFetch = testCrux !== undefined;
     state.data = d;
     state.selected = null;
@@ -457,12 +480,11 @@ function initStudio(): void {
     }
     state.cluster = 'all';
 
-    // Update top studio header pills & footer
+    // Update top studio header pills
     const headerActiveUrl = $('#header-active-url');
     const metricTopic = $('#metric-topic');
     const metricKeywords = $('#metric-keywords');
     const metricSections = $('#metric-sections');
-    const outputFooter = $('#output-footer-meta');
     const secs = d.sections.filter((s) => s.level > 0);
     if (headerActiveUrl) headerActiveUrl.hidden = false;
     if (metricTopic) {
@@ -476,9 +498,9 @@ function initStudio(): void {
       metricSections.hidden = false;
       metricSections.textContent = `${secs.length} sections`;
     }
-    if (outputFooter) {
-      outputFooter.textContent = `${d.meta.title || d.url} · ${fmt(d.meta.word_count)} words · ${d.keywords.length} keywords`;
-    }
+
+    studio.resetCruxForPage(d.url, testCrux ?? null);
+    studio.resetLighthouseForPage(d.url, testLighthouse ?? null);
 
     studio.renderSummary();
     studio.renderGraph();
@@ -486,8 +508,6 @@ function initStudio(): void {
     studio.renderTable();
     studio.renderText();
     studio.renderReport();
-
-    studio.resetCruxForPage(d.url, testCrux ?? null);
 
     if (rootEl?.getAttribute('data-active-page') !== 'keys') {
       setActiveNav('overview');
@@ -512,11 +532,22 @@ function initStudio(): void {
       !skipAutoFetch &&
       crux?.key &&
       crux?.autoFetch !== false &&
-      /^https?:\/\//i.test(d.url)
+      isHttpUrl(d.url)
     ) {
       setTimeout(() => {
         studio.runCruxAnalysis();
       }, 450);
+    }
+
+    const lh = getLighthouseConfig();
+    if (
+      !skipAutoFetch &&
+      lh?.autoFetch === true &&
+      isHttpUrl(d.url)
+    ) {
+      setTimeout(() => {
+        studio.runLighthouseAudit();
+      }, 650);
     }
   }
 
@@ -530,6 +561,7 @@ function initStudio(): void {
   attachHooks(studio, createTextView(studio));
   attachHooks(studio, createReportView(studio));
   attachHooks(studio, createCruxView(studio));
+  attachHooks(studio, createLighthouseView(studio));
 
   // ------------------------------------------------------------------ Utilities & Auto-Run
   let rz: ReturnType<typeof setTimeout>;
@@ -571,9 +603,30 @@ function initStudio(): void {
       const lblEl = $<HTMLInputElement>('#allLabels');
       if (lblEl) lblEl.checked = true;
     }
-    // load() switches to the overview page, so apply ?nav= after it finishes.
+    const textFmt = params.get('textFormat');
+    if (textFmt === 'json' || textFmt === 'text') {
+      state.textFormat = textFmt;
+    }
+    const jsonMode = params.get('jsonView');
+    if (jsonMode === 'grid' || jsonMode === 'raw') {
+      state.jsonViewMode = jsonMode;
+    }
+    // load() switches to the overview page, so apply ?nav= and ?lhFilter= after it finishes.
     const navParam = params.get('nav') as NavRoute | null;
-    void loadTestData().then(() => {
+    const lhBuildParam = params.get('lhBuild') || 'wordpress';
+    const lhFilterParam = params.get('lhFilter');
+    void loadTestData(lhBuildParam).then(() => {
+      if (
+        lhFilterParam === 'overview' ||
+        lhFilterParam === 'performance' ||
+        lhFilterParam === 'accessibility' ||
+        lhFilterParam === 'best-practices' ||
+        lhFilterParam === 'seo' ||
+        lhFilterParam === 'diagnostics'
+      ) {
+        state.lighthouseFilter = lhFilterParam;
+        studio.renderLighthouseReport();
+      }
       if (navParam) setActiveNav(navParam);
     });
   } else {

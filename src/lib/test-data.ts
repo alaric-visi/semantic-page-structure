@@ -1,5 +1,6 @@
 import type { AnalysisResult } from './types';
 import type { CruxApiResponse } from './crux-service';
+import type { LighthouseReportResponse } from './lighthouse-service';
 
 /**
  * Rich, self-contained synthetic page analysis fixture for local frontend
@@ -1317,4 +1318,1317 @@ export const TEST_CRUX_DATA: CruxApiResponse = {
 
 export function getTestCruxData(): CruxApiResponse {
   return JSON.parse(JSON.stringify(TEST_CRUX_DATA)) as CruxApiResponse;
+}
+
+export const TEST_LIGHTHOUSE_DATA: LighthouseReportResponse = {
+  ok: true,
+  strategy: 'mobile',
+  requestedUrl: 'https://example.co.uk/guides/technical-seo-architecture',
+  analyzedAt: '2026-12-15T23:30:00.000Z',
+  isTestFixture: true,
+  citation: 'Offline Test Fixture (Simulated GoogleChrome/lighthouse LHR v12.2.0)',
+  lighthouseResult: {
+    lighthouseVersion: '12.2.0',
+    requestedUrl: 'https://example.co.uk/guides/technical-seo-architecture',
+    mainDocumentUrl: 'https://example.co.uk/guides/technical-seo-architecture',
+    finalDisplayedUrl: 'https://example.co.uk/guides/technical-seo-architecture',
+    fetchTime: '2026-12-15T23:30:00.000Z',
+    userAgent:
+      'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36',
+    environment: {
+      networkUserAgent:
+        'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) Chrome/131.0.0.0 Mobile',
+      benchmarkIndex: 1850,
+    },
+    configSettings: {
+      formFactor: 'mobile',
+      screenEmulation: { mobile: true, width: 412, height: 823, deviceScaleFactor: 1.75 },
+      throttlingMethod: 'simulate',
+      throttling: { rttMs: 150, throughputKbps: 1638.4, cpuSlowdownMultiplier: 4 },
+    },
+    timing: { total: 8420 },
+    stackPacks: [{ id: 'wordpress', title: 'WordPress' }],
+    entities: [
+      { name: 'example.co.uk', isFirstParty: true, category: 'first-party', wastedMs: 145 },
+      { name: 'Google Tag Manager', isFirstParty: false, category: 'tag-manager', wastedMs: 190 },
+      { name: 'Google Fonts', isFirstParty: false, category: 'cdn', wastedMs: 35 },
+    ],
+    categoryGroups: {
+      metrics: { title: 'Metrics' },
+      'load-opportunities': { title: 'Opportunities', description: 'These suggestions can help your page load faster.' },
+      diagnostics: { title: 'Diagnostics', description: 'More information about the performance of your application.' },
+      'a11y-names-labels': { title: 'Names and labels' },
+      'a11y-color-contrast': { title: 'Contrast' },
+      'best-practices-trust-safety': { title: 'Trust and Safety' },
+      'best-practices-general': { title: 'General' },
+      'seo-crawl': { title: 'Crawling and Indexing' },
+      'seo-content': { title: 'Content Best Practices' },
+    },
+    categories: {
+      performance: {
+        id: 'performance',
+        title: 'Performance',
+        score: 0.78,
+        auditRefs: [
+          { id: 'first-contentful-paint', weight: 10, group: 'metrics' },
+          { id: 'largest-contentful-paint', weight: 25, group: 'metrics' },
+          { id: 'total-blocking-time', weight: 30, group: 'metrics' },
+          { id: 'cumulative-layout-shift', weight: 25, group: 'metrics' },
+          { id: 'speed-index', weight: 10, group: 'metrics' },
+          { id: 'interactive', weight: 0, group: 'metrics' },
+          { id: 'server-response-time', weight: 0, group: 'diagnostics' },
+          { id: 'render-blocking-resources', weight: 0, group: 'load-opportunities' },
+          { id: 'unused-javascript', weight: 0, group: 'load-opportunities' },
+          { id: 'modern-image-formats', weight: 0, group: 'load-opportunities' },
+          { id: 'dom-size', weight: 0, group: 'diagnostics' },
+          { id: 'mainthread-work-breakdown', weight: 0, group: 'diagnostics' },
+          { id: 'total-byte-weight', weight: 0, group: 'diagnostics' },
+          { id: 'third-party-summary', weight: 0, group: 'diagnostics' },
+          { id: 'largest-contentful-paint-element', weight: 0, group: 'diagnostics' },
+          { id: 'uses-text-compression', weight: 0, group: 'load-opportunities' },
+          { id: 'uses-long-cache-ttl', weight: 0, group: 'diagnostics' },
+        ],
+      },
+      accessibility: {
+        id: 'accessibility',
+        title: 'Accessibility',
+        score: 0.89,
+        auditRefs: [
+          { id: 'image-alt', weight: 10, group: 'a11y-names-labels' },
+          { id: 'color-contrast', weight: 7, group: 'a11y-color-contrast' },
+          { id: 'document-title', weight: 3, group: 'a11y-names-labels' },
+          { id: 'html-has-lang', weight: 3, group: 'a11y-names-labels' },
+          { id: 'link-name', weight: 7, group: 'a11y-names-labels' },
+          { id: 'heading-order', weight: 3, group: 'a11y-names-labels' },
+        ],
+      },
+      'best-practices': {
+        id: 'best-practices',
+        title: 'Best Practices',
+        score: 0.92,
+        auditRefs: [
+          { id: 'is-on-https', weight: 5, group: 'best-practices-trust-safety' },
+          { id: 'csp-xss', weight: 0, group: 'best-practices-trust-safety' },
+          { id: 'errors-in-console', weight: 5, group: 'best-practices-general' },
+          { id: 'deprecations', weight: 5, group: 'best-practices-general' },
+          { id: 'viewport', weight: 5, group: 'best-practices-general' },
+        ],
+      },
+      seo: {
+        id: 'seo',
+        title: 'SEO',
+        score: 0.92,
+        auditRefs: [
+          { id: 'is-crawlable', weight: 1, group: 'seo-crawl' },
+          { id: 'http-status-code', weight: 1, group: 'seo-crawl' },
+          { id: 'canonical', weight: 1, group: 'seo-crawl' },
+          { id: 'robots-txt', weight: 1, group: 'seo-crawl' },
+          { id: 'document-title', weight: 1, group: 'seo-content' },
+          { id: 'meta-description', weight: 1, group: 'seo-content' },
+          { id: 'link-text', weight: 1, group: 'seo-content' },
+          { id: 'crawlable-anchors', weight: 1, group: 'seo-crawl' },
+          { id: 'hreflang', weight: 1, group: 'seo-content' },
+          { id: 'image-alt', weight: 1, group: 'seo-content' },
+        ],
+      },
+    },
+    audits: {
+      'first-contentful-paint': {
+        id: 'first-contentful-paint',
+        title: 'First Contentful Paint',
+        description: 'First Contentful Paint marks the time at which the first text or image is painted.',
+        score: 0.89,
+        scoreDisplayMode: 'numeric',
+        numericValue: 1580,
+        displayValue: '1.6 s',
+      },
+      'largest-contentful-paint': {
+        id: 'largest-contentful-paint',
+        title: 'Largest Contentful Paint',
+        description: 'Largest Contentful Paint marks the time at which the largest text or image is painted.',
+        score: 0.72,
+        scoreDisplayMode: 'numeric',
+        numericValue: 2940,
+        displayValue: '2.9 s',
+      },
+      'total-blocking-time': {
+        id: 'total-blocking-time',
+        title: 'Total Blocking Time',
+        description: 'Sum of all time periods between FCP and Time to Interactive when task length exceeded 50ms.',
+        score: 0.68,
+        scoreDisplayMode: 'numeric',
+        numericValue: 310,
+        displayValue: '310 ms',
+      },
+      'cumulative-layout-shift': {
+        id: 'cumulative-layout-shift',
+        title: 'Cumulative Layout Shift',
+        description: 'Cumulative Layout Shift measures the movement of visible elements within the viewport.',
+        score: 0.94,
+        scoreDisplayMode: 'numeric',
+        numericValue: 0.052,
+        displayValue: '0.052',
+      },
+      'speed-index': {
+        id: 'speed-index',
+        title: 'Speed Index',
+        description: 'Speed Index shows how quickly the contents of a page are visibly populated.',
+        score: 0.81,
+        scoreDisplayMode: 'numeric',
+        numericValue: 2680,
+        displayValue: '2.7 s',
+      },
+      interactive: {
+        id: 'interactive',
+        title: 'Time to Interactive',
+        description: 'Time to Interactive is the amount of time it takes for the page to become fully interactive.',
+        score: 0.74,
+        scoreDisplayMode: 'numeric',
+        numericValue: 3650,
+        displayValue: '3.7 s',
+      },
+      'server-response-time': {
+        id: 'server-response-time',
+        title: 'Reduce initial server response time',
+        description: 'Keep the server response time for the main document short because all other requests depend on it.',
+        score: 0.45,
+        scoreDisplayMode: 'numeric',
+        numericValue: 640,
+        displayValue: 'Root document took 640 ms',
+      },
+      'render-blocking-resources': {
+        id: 'render-blocking-resources',
+        title: 'Eliminate render-blocking resources',
+        description: 'Resources are blocking the first paint of your page. Consider delivering critical JS/CSS inline and deferring non-critical assets. [Learn more](https://developer.chrome.com/docs/lighthouse/performance/render-blocking-resources/)',
+        score: 0.42,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Potential savings of 480 ms',
+        details: {
+          type: 'opportunity',
+          overallSavingsMs: 480,
+          overallSavingsBytes: 42800,
+          headings: [
+            { key: 'url', valueType: 'url', label: 'URL' },
+            { key: 'totalBytes', valueType: 'bytes', label: 'Transfer Size' },
+            { key: 'wastedMs', valueType: 'ms', label: 'Potential Savings' },
+          ],
+          items: [
+            {
+              url: 'https://example.co.uk/assets/editorial-framework.css',
+              totalBytes: 34200,
+              wastedMs: 310,
+            },
+            {
+              url: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700',
+              totalBytes: 8600,
+              wastedMs: 170,
+            },
+          ],
+        },
+      },
+      'unused-javascript': {
+        id: 'unused-javascript',
+        title: 'Reduce unused JavaScript',
+        description: 'Reduce unused JavaScript and defer loading scripts until they are required to decrease bytes consumed by network activity.',
+        score: 0.56,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Potential savings of 84 KiB',
+        details: {
+          type: 'opportunity',
+          overallSavingsMs: 290,
+          overallSavingsBytes: 86016,
+          headings: [
+            { key: 'url', valueType: 'url', label: 'URL' },
+            { key: 'totalBytes', valueType: 'bytes', label: 'Transfer Size' },
+            { key: 'wastedBytes', valueType: 'bytes', label: 'Potential Savings' },
+          ],
+          items: [
+            {
+              url: 'https://www.googletagmanager.com/gtm.js?id=GTM-XXXX99',
+              totalBytes: 112400,
+              wastedBytes: 54200,
+            },
+            {
+              url: 'https://example.co.uk/assets/interactive-toc.bundle.js',
+              totalBytes: 48600,
+              wastedBytes: 31816,
+            },
+          ],
+        },
+      },
+      'modern-image-formats': {
+        id: 'modern-image-formats',
+        title: 'Serve images in next-gen formats',
+        description: 'Image formats like WebP and AVIF often provide better compression than PNG or JPEG.',
+        score: 0.65,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Potential savings of 148 KiB',
+        details: {
+          type: 'opportunity',
+          overallSavingsMs: 210,
+          overallSavingsBytes: 151552,
+          headings: [
+            { key: 'url', valueType: 'url', label: 'URL' },
+            { key: 'totalBytes', valueType: 'bytes', label: 'Resource Size' },
+            { key: 'wastedBytes', valueType: 'bytes', label: 'Potential Savings' },
+          ],
+          items: [
+            {
+              url: 'https://example.co.uk/media/crawl-budget-architecture-hero.png',
+              totalBytes: 242000,
+              wastedBytes: 151552,
+            },
+          ],
+        },
+      },
+      'dom-size': {
+        id: 'dom-size',
+        title: 'Avoid an excessive DOM size',
+        description: 'A large DOM will increase memory usage and cause longer style calculations.',
+        score: 0.92,
+        scoreDisplayMode: 'informative',
+        displayValue: '842 elements',
+        details: {
+          type: 'table',
+          headings: [
+            { key: 'statistic', valueType: 'text', label: 'Statistic' },
+            { key: 'element', valueType: 'node', label: 'Element' },
+            { key: 'value', valueType: 'numeric', label: 'Value' },
+          ],
+          items: [
+            { statistic: 'Total DOM Elements', value: 842 },
+            {
+              statistic: 'Maximum DOM Depth',
+              element: { type: 'node', selector: 'main > article > section:nth-child(4) > pre > code', nodeLabel: 'code' },
+              value: 14,
+            },
+            { statistic: 'Maximum Child Elements', value: 46 },
+          ],
+        },
+      },
+      'mainthread-work-breakdown': {
+        id: 'mainthread-work-breakdown',
+        title: 'Minimize main-thread work',
+        description: 'Consider reducing the time spent parsing, compiling and executing JS.',
+        score: 0.72,
+        scoreDisplayMode: 'informative',
+        displayValue: '1.9 s',
+        details: {
+          type: 'table',
+          headings: [
+            { key: 'groupLabel', valueType: 'text', label: 'Category' },
+            { key: 'duration', valueType: 'ms', label: 'Time Spent' },
+          ],
+          items: [
+            { groupLabel: 'Script Evaluation', duration: 780 },
+            { groupLabel: 'Style & Layout', duration: 490 },
+            { groupLabel: 'Rendering', duration: 295 },
+            { groupLabel: 'Parse HTML & CSS', duration: 195 },
+            { groupLabel: 'Other', duration: 140 },
+          ],
+        },
+      },
+      'total-byte-weight': {
+        id: 'total-byte-weight',
+        title: 'Avoid enormous network payloads',
+        description: 'Large network payloads cost users real money and correlate with long load times.',
+        score: 0.95,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Total size was 642 KiB',
+      },
+      'third-party-summary': {
+        id: 'third-party-summary',
+        title: 'Reduce the impact of third-party code',
+        description: 'Third-party code can significantly impact load performance.',
+        score: null,
+        scoreDisplayMode: 'informative',
+        displayValue: 'Third-party code blocked the main thread for 190 ms',
+        details: {
+          type: 'table',
+          headings: [
+            { key: 'entity', valueType: 'text', label: 'Third-Party' },
+            { key: 'transferSize', valueType: 'bytes', label: 'Transfer Size' },
+            { key: 'blockingTime', valueType: 'ms', label: 'Main-Thread Blocking Time' },
+          ],
+          items: [
+            { entity: 'Google Tag Manager', transferSize: 112400, blockingTime: 190 },
+            { entity: 'Google Fonts', transferSize: 38200, blockingTime: 0 },
+          ],
+        },
+      },
+      'largest-contentful-paint-element': {
+        id: 'largest-contentful-paint-element',
+        title: 'Largest Contentful Paint element',
+        description: 'This is the largest contentful element painted within the viewport.',
+        score: null,
+        scoreDisplayMode: 'informative',
+        displayValue: '2,940 ms',
+        details: {
+          type: 'table',
+          headings: [
+            { key: 'node', valueType: 'node', label: 'Element' },
+          ],
+          items: [
+            {
+              node: {
+                type: 'node',
+                selector: 'main > header.article-hero > figure > img.hero-diagram',
+                snippet: '<img class="hero-diagram" src="/media/crawl-budget-architecture-hero.png">',
+                nodeLabel: 'img.hero-diagram',
+              },
+            },
+          ],
+        },
+      },
+      'uses-text-compression': {
+        id: 'uses-text-compression',
+        title: 'Enable text compression',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'uses-long-cache-ttl': {
+        id: 'uses-long-cache-ttl',
+        title: 'Serve static assets with an efficient cache policy',
+        score: 0.91,
+        scoreDisplayMode: 'numeric',
+        displayValue: '2 resources found',
+      },
+      'image-alt': {
+        id: 'image-alt',
+        title: 'Image elements have `[alt]` attributes',
+        description: 'Informative elements should aim for short, descriptive alternate text. [Learn more](https://dequeuniversity.com/rules/axe/4.10/image-alt)',
+        score: 0,
+        scoreDisplayMode: 'binary',
+        displayValue: '2 failing elements',
+        details: {
+          type: 'table',
+          headings: [{ key: 'node', valueType: 'node', label: 'Failing Elements' }],
+          items: [
+            {
+              node: {
+                type: 'node',
+                selector: 'section#crawl-budget > figure:nth-child(2) > img',
+                snippet: '<img src="/media/crawl-budget-architecture-hero.png" width="960" height="540">',
+                nodeLabel: 'img',
+              },
+            },
+            {
+              node: {
+                type: 'node',
+                selector: 'section#structured-data > div.diagram > img',
+                snippet: '<img src="/media/entity-graph-flow.png">',
+                nodeLabel: 'img',
+              },
+            },
+          ],
+        },
+      },
+      'color-contrast': {
+        id: 'color-contrast',
+        title: 'Background and foreground colors have a sufficient contrast ratio',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'document-title': {
+        id: 'document-title',
+        title: 'Document has a `<title>` element',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'html-has-lang': {
+        id: 'html-has-lang',
+        title: '`<html>` element has a `[lang]` attribute',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'link-name': {
+        id: 'link-name',
+        title: 'Links have a discernible name',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'heading-order': {
+        id: 'heading-order',
+        title: 'Heading elements appear in a sequentially-descending order',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'is-on-https': {
+        id: 'is-on-https',
+        title: 'Uses HTTPS',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'csp-xss': {
+        id: 'csp-xss',
+        title: 'Ensure CSP is effective against XSS attacks',
+        description: 'A strong Content Security Policy (CSP) significantly reduces the risk of cross-site scripting attacks.',
+        score: null,
+        scoreDisplayMode: 'informative',
+        displayValue: 'CSP with unsafe-inline style directive detected',
+      },
+      'errors-in-console': {
+        id: 'errors-in-console',
+        title: 'Browser errors were logged to the console',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      deprecations: {
+        id: 'deprecations',
+        title: 'Avoids deprecated APIs',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      viewport: {
+        id: 'viewport',
+        title: 'Has a `<meta name="viewport">` tag with `width` or `initial-scale`',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'is-crawlable': {
+        id: 'is-crawlable',
+        title: 'Page isn’t blocked from indexing',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'http-status-code': {
+        id: 'http-status-code',
+        title: 'Page has successful HTTP status code',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      canonical: {
+        id: 'canonical',
+        title: 'Document has a valid `rel=canonical`',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'robots-txt': {
+        id: 'robots-txt',
+        title: 'robots.txt is valid',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'meta-description': {
+        id: 'meta-description',
+        title: 'Document has a meta description',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'link-text': {
+        id: 'link-text',
+        title: 'Links have descriptive text',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      'crawlable-anchors': {
+        id: 'crawlable-anchors',
+        title: 'Links are crawlable',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+      hreflang: {
+        id: 'hreflang',
+        title: 'Document has a valid `hreflang`',
+        score: 1,
+        scoreDisplayMode: 'binary',
+      },
+    },
+  },
+};
+
+export interface LighthouseStackTestPreset {
+  id: string;
+  label: string;
+  buildSummary: string;
+  expectedPacks: string[];
+  detectionMode: 'lhr' | 'heuristic';
+}
+
+export const LIGHTHOUSE_TEST_PRESETS: LighthouseStackTestPreset[] = [
+  {
+    id: 'wordpress',
+    label: 'WordPress — Editorial Blog',
+    buildSummary: 'Single CMS stack pack detected natively by Lighthouse',
+    expectedPacks: ['wordpress'],
+    detectionMode: 'lhr',
+  },
+  {
+    id: 'wordpress-rocket',
+    label: 'WordPress + WP Rocket — Magazine',
+    buildSummary: 'Stacked CMS + caching plugin showing side-by-side audit guidance',
+    expectedPacks: ['wordpress', 'wp-rocket'],
+    detectionMode: 'lhr',
+  },
+  {
+    id: 'nextjs-react',
+    label: 'Next.js + React — SaaS App',
+    buildSummary: 'App Router SSR build detected via /_next/static/ & react-dom assets',
+    expectedPacks: ['next.js', 'react'],
+    detectionMode: 'heuristic',
+  },
+  {
+    id: 'angular',
+    label: 'Angular — Enterprise SPA',
+    buildSummary: 'Client-rendered SPA with CDK & bundle-splitting recommendations',
+    expectedPacks: ['angular'],
+    detectionMode: 'lhr',
+  },
+  {
+    id: 'drupal-nitropack',
+    label: 'Drupal + NitroPack — Research Portal',
+    buildSummary: 'Combined Drupal core + NitroPack optimisation stack guidance',
+    expectedPacks: ['drupal', 'nitropack'],
+    detectionMode: 'lhr',
+  },
+  {
+    id: 'magento',
+    label: 'Magento — E-Commerce Store',
+    buildSummary: 'Luma storefront detected via /static/version* & mage/cookies paths',
+    expectedPacks: ['magento'],
+    detectionMode: 'heuristic',
+  },
+  {
+    id: 'nuxt',
+    label: 'Nuxt — Documentation Site',
+    buildSummary: 'Fast Nuxt SSR docs build detected via /_nuxt/ bundle assets',
+    expectedPacks: ['nuxt'],
+    detectionMode: 'heuristic',
+  },
+  {
+    id: 'wix',
+    label: 'Wix — Hospitality Site',
+    buildSummary: 'Hosted Wix site detected via wixstatic.com & parastorage.com assets',
+    expectedPacks: ['wix'],
+    detectionMode: 'heuristic',
+  },
+];
+
+type LhrType = NonNullable<LighthouseReportResponse['lighthouseResult']>;
+
+function ensurePerfAuditRef(lhr: LhrType, id: string, group: string): void {
+  const perf = lhr.categories?.performance;
+  if (!perf) return;
+  if (!perf.auditRefs.some((r) => r.id === id)) {
+    perf.auditRefs.push({ id, weight: 0, group });
+  }
+}
+
+function makeOppAudit(opts: {
+  id: string;
+  title: string;
+  description: string;
+  score: number;
+  displayValue: string;
+  overallSavingsMs: number;
+  overallSavingsBytes?: number;
+  items: Array<Record<string, unknown>>;
+}): NonNullable<LhrType['audits']>[string] {
+  const hasWastedMs = opts.items.some((i) => i.wastedMs != null);
+  return {
+    id: opts.id,
+    title: opts.title,
+    description: opts.description,
+    score: opts.score,
+    scoreDisplayMode: 'numeric',
+    displayValue: opts.displayValue,
+    details: {
+      type: 'opportunity',
+      overallSavingsMs: opts.overallSavingsMs,
+      overallSavingsBytes: opts.overallSavingsBytes ?? 0,
+      headings: [
+        { key: 'url', valueType: 'url', label: 'URL' },
+        { key: 'totalBytes', valueType: 'bytes', label: 'Transfer Size' },
+        {
+          key: hasWastedMs ? 'wastedMs' : 'wastedBytes',
+          valueType: hasWastedMs ? 'ms' : 'bytes',
+          label: 'Potential Savings',
+        },
+      ],
+      items: opts.items,
+    },
+  };
+}
+
+function buildPresetFixture(
+  presetId: string,
+  mutate: (res: LighthouseReportResponse, lhr: LhrType) => void,
+): LighthouseReportResponse {
+  const clone = JSON.parse(JSON.stringify(TEST_LIGHTHOUSE_DATA)) as LighthouseReportResponse;
+  const presetMeta = LIGHTHOUSE_TEST_PRESETS.find((p) => p.id === presetId);
+  clone.citation = `Offline Test Fixture (${presetMeta?.label || presetId} · Simulated GoogleChrome/lighthouse LHR v12.2.0)`;
+  mutate(clone, clone.lighthouseResult!);
+  return clone;
+}
+
+function applyUrlAndScores(
+  res: LighthouseReportResponse,
+  lhr: LhrType,
+  url: string,
+  scores: { perf: number; a11y: number; bp: number; seo: number },
+  metrics: {
+    fcp: [number, string, number];
+    lcp: [number, string, number];
+    tbt: [number, string, number];
+    cls: [number, string, number];
+    si: [number, string, number];
+    tti: [number, string, number];
+    ttfb: [number, string, number];
+  },
+): void {
+  res.requestedUrl = url;
+  lhr.requestedUrl = url;
+  lhr.mainDocumentUrl = url;
+  lhr.finalDisplayedUrl = url;
+  const cats = lhr.categories!;
+  if (cats.performance) cats.performance.score = scores.perf;
+  if (cats.accessibility) cats.accessibility.score = scores.a11y;
+  if (cats['best-practices']) cats['best-practices'].score = scores.bp;
+  if (cats.seo) cats.seo.score = scores.seo;
+
+  const audits = lhr.audits!;
+  const setMetric = (id: string, tuple: [number, string, number]) => {
+    if (!audits[id]) return;
+    audits[id].numericValue = tuple[0];
+    audits[id].displayValue = tuple[1];
+    audits[id].score = tuple[2];
+  };
+  setMetric('first-contentful-paint', metrics.fcp);
+  setMetric('largest-contentful-paint', metrics.lcp);
+  setMetric('total-blocking-time', metrics.tbt);
+  setMetric('cumulative-layout-shift', metrics.cls);
+  setMetric('speed-index', metrics.si);
+  setMetric('interactive', metrics.tti);
+  if (audits['server-response-time']) {
+    audits['server-response-time'].numericValue = metrics.ttfb[0];
+    audits['server-response-time'].displayValue = metrics.ttfb[1];
+    audits['server-response-time'].score = metrics.ttfb[2];
+  }
+}
+
+export function getTestLighthouseData(presetId = 'wordpress'): LighthouseReportResponse {
+  if (presetId === 'wordpress-rocket') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://editorial.example.co.uk/guides/core-web-vitals',
+        { perf: 0.64, a11y: 0.91, bp: 0.92, seo: 0.94 },
+        {
+          fcp: [1950, '2.0 s', 0.78],
+          lcp: [3420, '3.4 s', 0.54],
+          tbt: [420, '420 ms', 0.56],
+          cls: [0.068, '0.068', 0.91],
+          si: [3150, '3.2 s', 0.72],
+          tti: [4350, '4.4 s', 0.62],
+          ttfb: [790, 'Root document took 790 ms', 0.34],
+        },
+      );
+      lhr.stackPacks = [
+        { id: 'wordpress', title: 'WordPress' },
+        { id: 'wp-rocket', title: 'WP Rocket' },
+      ];
+      lhr.entities = [
+        { name: 'editorial.example.co.uk', isFirstParty: true, category: 'first-party', wastedMs: 260 },
+        { name: 'Google Tag Manager', isFirstParty: false, category: 'tag-manager', wastedMs: 185 },
+        { name: 'Cloudflare CDN', isFirstParty: false, category: 'cdn', wastedMs: 40 },
+      ];
+      const audits = lhr.audits!;
+      audits['render-blocking-resources'] = makeOppAudit({
+        id: 'render-blocking-resources',
+        title: 'Eliminate render-blocking resources',
+        description: 'Resources are blocking the first paint of your page. Deliver critical CSS inline and defer non-critical scripts.',
+        score: 0.35,
+        displayValue: 'Potential savings of 620 ms',
+        overallSavingsMs: 620,
+        overallSavingsBytes: 78400,
+        items: [
+          {
+            url: 'https://editorial.example.co.uk/wp-content/themes/publisher/style.min.css?ver=6.7',
+            totalBytes: 54200,
+            wastedMs: 410,
+          },
+          {
+            url: 'https://editorial.example.co.uk/wp-includes/js/jquery/jquery.min.js?ver=3.7.1',
+            totalBytes: 31200,
+            wastedMs: 210,
+          },
+        ],
+      });
+      audits['unused-css-rules'] = makeOppAudit({
+        id: 'unused-css-rules',
+        title: 'Reduce unused CSS',
+        description: 'Remove dead rules from stylesheets and defer loading of CSS not used for above-the-fold content.',
+        score: 0.44,
+        displayValue: 'Potential savings of 96 KiB',
+        overallSavingsMs: 280,
+        overallSavingsBytes: 98304,
+        items: [
+          {
+            url: 'https://editorial.example.co.uk/wp-content/cache/wp-rocket/min/1/elementor-bundle.css',
+            totalBytes: 112000,
+            wastedBytes: 98304,
+          },
+        ],
+      });
+      audits['offscreen-images'] = makeOppAudit({
+        id: 'offscreen-images',
+        title: 'Defer offscreen images',
+        description: 'Consider lazy-loading offscreen and hidden images after all critical resources have finished loading.',
+        score: 0.58,
+        displayValue: 'Potential savings of 214 KiB',
+        overallSavingsMs: 240,
+        overallSavingsBytes: 219136,
+        items: [
+          {
+            url: 'https://editorial.example.co.uk/wp-content/uploads/2026/11/cwv-waterfall-comparison.jpg',
+            totalBytes: 248000,
+            wastedBytes: 219136,
+          },
+        ],
+      });
+      ensurePerfAuditRef(lhr, 'unused-css-rules', 'load-opportunities');
+      ensurePerfAuditRef(lhr, 'offscreen-images', 'load-opportunities');
+    });
+  }
+
+  if (presetId === 'nextjs-react') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://app.cloudmetrics.example/pricing',
+        { perf: 0.76, a11y: 0.94, bp: 0.96, seo: 0.91 },
+        {
+          fcp: [1320, '1.3 s', 0.92],
+          lcp: [2750, '2.8 s', 0.76],
+          tbt: [440, '440 ms', 0.54],
+          cls: [0.018, '0.018', 0.99],
+          si: [2210, '2.2 s', 0.87],
+          tti: [3890, '3.9 s', 0.69],
+          ttfb: [410, 'Root document took 410 ms', 0.68],
+        },
+      );
+      // Empty stackPacks simulates real-world PSI/CLI omit while asset heuristics detect Next.js + React
+      lhr.stackPacks = [];
+      lhr.entities = [
+        { name: 'app.cloudmetrics.example', isFirstParty: true, category: 'first-party', wastedMs: 380 },
+        { name: 'Stripe Telemetry', isFirstParty: false, category: 'utility', wastedMs: 75 },
+      ];
+      const audits = lhr.audits!;
+      audits['unused-javascript'] = makeOppAudit({
+        id: 'unused-javascript',
+        title: 'Reduce unused JavaScript',
+        description: 'Reduce unused JavaScript and defer loading scripts until they are required to decrease bytes consumed by network activity.',
+        score: 0.42,
+        displayValue: 'Potential savings of 162 KiB',
+        overallSavingsMs: 410,
+        overallSavingsBytes: 165888,
+        items: [
+          {
+            url: 'https://app.cloudmetrics.example/_next/static/chunks/4821-charting-suite.js',
+            totalBytes: 214000,
+            wastedBytes: 118400,
+          },
+          {
+            url: 'https://app.cloudmetrics.example/_next/static/chunks/framework-react-dom.production.min.js',
+            totalBytes: 98000,
+            wastedBytes: 47488,
+          },
+        ],
+      });
+      audits['modern-image-formats'] = makeOppAudit({
+        id: 'modern-image-formats',
+        title: 'Serve images in next-gen formats',
+        description: 'Image formats like WebP and AVIF often provide better compression than PNG or JPEG.',
+        score: 0.55,
+        displayValue: 'Potential savings of 188 KiB',
+        overallSavingsMs: 230,
+        overallSavingsBytes: 192512,
+        items: [
+          {
+            url: 'https://app.cloudmetrics.example/images/pricing-hero-dashboard.png',
+            totalBytes: 294000,
+            wastedBytes: 192512,
+          },
+        ],
+      });
+      audits['render-blocking-resources'] = makeOppAudit({
+        id: 'render-blocking-resources',
+        title: 'Eliminate render-blocking resources',
+        description: 'Resources are blocking the first paint of your page.',
+        score: 0.72,
+        displayValue: 'Potential savings of 210 ms',
+        overallSavingsMs: 210,
+        overallSavingsBytes: 24500,
+        items: [
+          {
+            url: 'https://app.cloudmetrics.example/_next/static/css/9f812a34b.css',
+            totalBytes: 24500,
+            wastedMs: 210,
+          },
+        ],
+      });
+      audits['prioritize-lcp-image'] = {
+        id: 'prioritize-lcp-image',
+        title: 'Preload Largest Contentful Paint image',
+        description: 'Preloading the LCP image makes it start downloading sooner.',
+        score: 0.25,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Potential savings of 390 ms',
+        details: {
+          type: 'opportunity',
+          overallSavingsMs: 390,
+          headings: [{ key: 'url', valueType: 'url', label: 'LCP Image URL' }],
+          items: [{ url: 'https://app.cloudmetrics.example/images/pricing-hero-dashboard.png' }],
+        },
+      };
+      audits['dom-size'] = {
+        ...audits['dom-size'],
+        score: 0.52,
+        displayValue: '1,680 elements',
+      };
+      ensurePerfAuditRef(lhr, 'prioritize-lcp-image', 'load-opportunities');
+    });
+  }
+
+  if (presetId === 'angular') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://portal.finops.example/dashboard',
+        { perf: 0.58, a11y: 0.87, bp: 0.92, seo: 0.84 },
+        {
+          fcp: [2420, '2.4 s', 0.65],
+          lcp: [3890, '3.9 s', 0.44],
+          tbt: [610, '610 ms', 0.39],
+          cls: [0.041, '0.041', 0.96],
+          si: [3450, '3.5 s', 0.66],
+          tti: [5280, '5.3 s', 0.48],
+          ttfb: [290, 'Root document took 290 ms', 0.85],
+        },
+      );
+      lhr.stackPacks = [{ id: 'angular', title: 'Angular' }];
+      lhr.entities = [
+        { name: 'portal.finops.example', isFirstParty: true, category: 'first-party', wastedMs: 560 },
+      ];
+      const audits = lhr.audits!;
+      audits['unused-javascript'] = makeOppAudit({
+        id: 'unused-javascript',
+        title: 'Reduce unused JavaScript',
+        description: 'Remove unused JavaScript from initial Angular bundles.',
+        score: 0.28,
+        displayValue: 'Potential savings of 348 KiB',
+        overallSavingsMs: 690,
+        overallSavingsBytes: 356352,
+        items: [
+          {
+            url: 'https://portal.finops.example/main.8e1c2a9b.js',
+            totalBytes: 642000,
+            wastedBytes: 298000,
+          },
+          {
+            url: 'https://portal.finops.example/polyfills-zone.min.js',
+            totalBytes: 86400,
+            wastedBytes: 58352,
+          },
+        ],
+      });
+      audits['total-byte-weight'] = {
+        id: 'total-byte-weight',
+        title: 'Avoid enormous network payloads',
+        description: 'Large network payloads correlate with slow initial portal hydration.',
+        score: 0.38,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Total size was 3,420 KiB',
+      };
+      audits['dom-size'] = {
+        id: 'dom-size',
+        title: 'Avoid an excessive DOM size',
+        description: 'A large DOM increases memory usage and change-detection cost.',
+        score: 0.42,
+        scoreDisplayMode: 'numeric',
+        displayValue: '2,480 elements',
+        details: {
+          type: 'table',
+          headings: [
+            { key: 'statistic', valueType: 'text', label: 'Statistic' },
+            { key: 'value', valueType: 'numeric', label: 'Value' },
+          ],
+          items: [
+            { statistic: 'Total DOM Elements', value: 2480 },
+            { statistic: 'Maximum DOM Depth', value: 21 },
+            { statistic: 'Maximum Child Elements', value: 185 },
+          ],
+        },
+      };
+      audits['uses-rel-preload'] = makeOppAudit({
+        id: 'uses-rel-preload',
+        title: 'Preload key requests',
+        description: 'Consider using `<link rel=preload>` to prioritize fetching resources requested later in page load.',
+        score: 0.62,
+        displayValue: 'Potential savings of 280 ms',
+        overallSavingsMs: 280,
+        items: [
+          {
+            url: 'https://portal.finops.example/@angular/core-chunk.mjs',
+            totalBytes: 94000,
+            wastedMs: 280,
+          },
+        ],
+      });
+      delete audits['render-blocking-resources'];
+      delete audits['modern-image-formats'];
+      ensurePerfAuditRef(lhr, 'uses-rel-preload', 'load-opportunities');
+    });
+  }
+
+  if (presetId === 'drupal-nitropack') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://research.university.example/reports/climate-2026',
+        { perf: 0.71, a11y: 0.95, bp: 0.92, seo: 0.98 },
+        {
+          fcp: [1520, '1.5 s', 0.90],
+          lcp: [3050, '3.1 s', 0.69],
+          tbt: [260, '260 ms', 0.75],
+          cls: [0.029, '0.029', 0.98],
+          si: [2480, '2.5 s', 0.84],
+          tti: [3580, '3.6 s', 0.76],
+          ttfb: [690, 'Root document took 690 ms', 0.42],
+        },
+      );
+      lhr.stackPacks = [
+        { id: 'drupal', title: 'Drupal' },
+        { id: 'nitropack', title: 'NitroPack' },
+      ];
+      lhr.entities = [
+        { name: 'research.university.example', isFirstParty: true, category: 'first-party', wastedMs: 120 },
+        { name: 'NitroCDN', isFirstParty: false, category: 'cdn', wastedMs: 45 },
+      ];
+      const audits = lhr.audits!;
+      audits['render-blocking-resources'] = makeOppAudit({
+        id: 'render-blocking-resources',
+        title: 'Eliminate render-blocking resources',
+        description: 'Critical CSS aggregation and JS deferring can eliminate render blocking.',
+        score: 0.52,
+        displayValue: 'Potential savings of 390 ms',
+        overallSavingsMs: 390,
+        overallSavingsBytes: 51200,
+        items: [
+          {
+            url: 'https://research.university.example/sites/default/files/css/css_9ab21.css',
+            totalBytes: 51200,
+            wastedMs: 390,
+          },
+        ],
+      });
+      audits['unused-css-rules'] = makeOppAudit({
+        id: 'unused-css-rules',
+        title: 'Reduce unused CSS',
+        description: 'Attach theme libraries only on pages where the component is rendered.',
+        score: 0.6,
+        displayValue: 'Potential savings of 64 KiB',
+        overallSavingsMs: 180,
+        overallSavingsBytes: 65536,
+        items: [
+          {
+            url: 'https://research.university.example/sites/default/files/css/views-grid.css',
+            totalBytes: 74000,
+            wastedBytes: 65536,
+          },
+        ],
+      });
+      audits['uses-responsive-images'] = makeOppAudit({
+        id: 'uses-responsive-images',
+        title: 'Properly size images',
+        description: 'Serve responsive image styles matching viewport breakpoints.',
+        score: 0.64,
+        displayValue: 'Potential savings of 132 KiB',
+        overallSavingsMs: 210,
+        overallSavingsBytes: 135168,
+        items: [
+          {
+            url: 'https://research.university.example/sites/default/files/2026-10/Arctic-Map-Full.jpg',
+            totalBytes: 210000,
+            wastedBytes: 135168,
+          },
+        ],
+      });
+      ensurePerfAuditRef(lhr, 'unused-css-rules', 'load-opportunities');
+      ensurePerfAuditRef(lhr, 'uses-responsive-images', 'load-opportunities');
+    });
+  }
+
+  if (presetId === 'magento') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://store.hardware.example/en/industrial-sensors.html',
+        { perf: 0.49, a11y: 0.82, bp: 0.88, seo: 0.90 },
+        {
+          fcp: [2650, '2.7 s', 0.58],
+          lcp: [4480, '4.5 s', 0.31],
+          tbt: [740, '740 ms', 0.30],
+          cls: [0.142, '0.142', 0.72],
+          si: [4120, '4.1 s', 0.52],
+          tti: [6150, '6.2 s', 0.36],
+          ttfb: [940, 'Root document took 940 ms', 0.25],
+        },
+      );
+      // Heuristic detection via /static/version... & mage/cookies.js
+      lhr.stackPacks = [];
+      lhr.entities = [
+        { name: 'store.hardware.example', isFirstParty: true, category: 'first-party', wastedMs: 520 },
+        { name: 'Klaviyo', isFirstParty: false, category: 'marketing', wastedMs: 220 },
+      ];
+      const audits = lhr.audits!;
+      audits['unused-javascript'] = makeOppAudit({
+        id: 'unused-javascript',
+        title: 'Reduce unused JavaScript',
+        description: 'RequireJS catalog bundling increases parse time before add-to-cart interactivity.',
+        score: 0.22,
+        displayValue: 'Potential savings of 412 KiB',
+        overallSavingsMs: 840,
+        overallSavingsBytes: 421888,
+        items: [
+          {
+            url: 'https://store.hardware.example/static/version1734120000/frontend/Magento/luma/en_GB/mage/cookies.js',
+            totalBytes: 48200,
+            wastedBytes: 31200,
+          },
+          {
+            url: 'https://store.hardware.example/static/version1734120000/frontend/Magento/luma/en_GB/Magento_Catalog/js/bundle.js',
+            totalBytes: 492000,
+            wastedBytes: 390688,
+          },
+        ],
+      });
+      audits['unminified-javascript'] = makeOppAudit({
+        id: 'unminified-javascript',
+        title: 'Minify JavaScript',
+        description: 'Minifying JavaScript files can reduce payload sizes and script parse time.',
+        score: 0.48,
+        displayValue: 'Potential savings of 94 KiB',
+        overallSavingsMs: 260,
+        overallSavingsBytes: 96256,
+        items: [
+          {
+            url: 'https://store.hardware.example/static/version1734120000/frontend/Magento/luma/en_GB/Magento_Checkout/js/minicart.js',
+            totalBytes: 138000,
+            wastedBytes: 96256,
+          },
+        ],
+      });
+      audits['offscreen-images'] = makeOppAudit({
+        id: 'offscreen-images',
+        title: 'Defer offscreen images',
+        description: 'Lazy-load product grid thumbnails below the fold.',
+        score: 0.45,
+        displayValue: 'Potential savings of 310 KiB',
+        overallSavingsMs: 360,
+        overallSavingsBytes: 317440,
+        items: [
+          {
+            url: 'https://store.hardware.example/media/catalog/product/cache/sensor-array-gallery.jpg',
+            totalBytes: 368000,
+            wastedBytes: 317440,
+          },
+        ],
+      });
+      audits['font-display'] = {
+        id: 'font-display',
+        title: 'Ensure text remains visible during webfont load',
+        description: 'Leverage `font-display` CSS to keep text visible while webfonts load.',
+        score: 0,
+        scoreDisplayMode: 'binary',
+        displayValue: '2 webfonts missing font-display',
+        details: {
+          type: 'table',
+          headings: [{ key: 'url', valueType: 'url', label: 'Font URL' }],
+          items: [
+            { url: 'https://store.hardware.example/static/version1734120000/frontend/Magento/luma/en_GB/fonts/Luma-Icons.woff2' },
+          ],
+        },
+      };
+      ensurePerfAuditRef(lhr, 'unminified-javascript', 'load-opportunities');
+      ensurePerfAuditRef(lhr, 'offscreen-images', 'load-opportunities');
+      ensurePerfAuditRef(lhr, 'font-display', 'diagnostics');
+    });
+  }
+
+  if (presetId === 'nuxt') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://docs.devtools.example/guide/getting-started',
+        { perf: 0.86, a11y: 0.96, bp: 1.0, seo: 0.95 },
+        {
+          fcp: [980, '1.0 s', 0.97],
+          lcp: [2120, '2.1 s', 0.86],
+          tbt: [95, '95 ms', 0.95],
+          cls: [0.008, '0.008', 1.0],
+          si: [1540, '1.5 s', 0.96],
+          tti: [2410, '2.4 s', 0.91],
+          ttfb: [185, 'Root document took 185 ms', 0.96],
+        },
+      );
+      lhr.stackPacks = [];
+      lhr.entities = [
+        { name: 'docs.devtools.example', isFirstParty: true, category: 'first-party', wastedMs: 45 },
+      ];
+      const audits = lhr.audits!;
+      audits['modern-image-formats'] = makeOppAudit({
+        id: 'modern-image-formats',
+        title: 'Serve images in next-gen formats',
+        description: 'Serve documentation architecture diagrams in WebP or AVIF.',
+        score: 0.68,
+        displayValue: 'Potential savings of 112 KiB',
+        overallSavingsMs: 180,
+        overallSavingsBytes: 114688,
+        items: [
+          {
+            url: 'https://docs.devtools.example/_nuxt/architecture-hero.82d9a1.png',
+            totalBytes: 184000,
+            wastedBytes: 114688,
+          },
+        ],
+      });
+      audits['uses-responsive-images'] = makeOppAudit({
+        id: 'uses-responsive-images',
+        title: 'Properly size images',
+        description: 'Generate responsive image sizes for Retina and mobile viewports.',
+        score: 0.72,
+        displayValue: 'Potential savings of 78 KiB',
+        overallSavingsMs: 130,
+        overallSavingsBytes: 79872,
+        items: [
+          {
+            url: 'https://docs.devtools.example/_nuxt/architecture-hero.82d9a1.png',
+            totalBytes: 184000,
+            wastedBytes: 79872,
+          },
+        ],
+      });
+      audits['offscreen-images'] = makeOppAudit({
+        id: 'offscreen-images',
+        title: 'Defer offscreen images',
+        description: 'Lazy-load screenshots in collapsed API reference tabs.',
+        score: 0.78,
+        displayValue: 'Potential savings of 64 KiB',
+        overallSavingsMs: 90,
+        overallSavingsBytes: 65536,
+        items: [
+          {
+            url: 'https://docs.devtools.example/_nuxt/cli-output-preview.png',
+            totalBytes: 98000,
+            wastedBytes: 65536,
+          },
+        ],
+      });
+      audits['prioritize-lcp-image'] = {
+        id: 'prioritize-lcp-image',
+        title: 'Preload Largest Contentful Paint image',
+        description: 'Preload above-the-fold guide illustrations for faster LCP.',
+        score: 0.55,
+        scoreDisplayMode: 'numeric',
+        displayValue: 'Potential savings of 220 ms',
+        details: {
+          type: 'opportunity',
+          overallSavingsMs: 220,
+          headings: [{ key: 'url', valueType: 'url', label: 'LCP Image URL' }],
+          items: [{ url: 'https://docs.devtools.example/_nuxt/architecture-hero.82d9a1.png' }],
+        },
+      };
+      delete audits['render-blocking-resources'];
+      delete audits['unused-javascript'];
+      if (audits['image-alt']) {
+        audits['image-alt'] = { ...audits['image-alt'], score: 1, displayValue: undefined, details: undefined };
+      }
+      ensurePerfAuditRef(lhr, 'uses-responsive-images', 'load-opportunities');
+      ensurePerfAuditRef(lhr, 'offscreen-images', 'load-opportunities');
+      ensurePerfAuditRef(lhr, 'prioritize-lcp-image', 'load-opportunities');
+    });
+  }
+
+  if (presetId === 'wix') {
+    return buildPresetFixture(presetId, (res, lhr) => {
+      applyUrlAndScores(
+        res,
+        lhr,
+        'https://artisan.bakery.example/',
+        { perf: 0.62, a11y: 0.88, bp: 0.92, seo: 0.89 },
+        {
+          fcp: [2120, '2.1 s', 0.73],
+          lcp: [3580, '3.6 s', 0.51],
+          tbt: [390, '390 ms', 0.60],
+          cls: [0.062, '0.062', 0.92],
+          si: [3240, '3.2 s', 0.70],
+          tti: [4580, '4.6 s', 0.58],
+          ttfb: [610, 'Root document took 610 ms', 0.48],
+        },
+      );
+      lhr.stackPacks = [];
+      lhr.entities = [
+        { name: 'artisan.bakery.example', isFirstParty: true, category: 'first-party', wastedMs: 110 },
+        { name: 'Wix Static CDN', isFirstParty: false, category: 'cdn', wastedMs: 245 },
+      ];
+      const audits = lhr.audits!;
+      audits['render-blocking-resources'] = makeOppAudit({
+        id: 'render-blocking-resources',
+        title: 'Eliminate render-blocking resources',
+        description: 'Custom head embeds and stylesheets delay first contentful paint.',
+        score: 0.46,
+        displayValue: 'Potential savings of 420 ms',
+        overallSavingsMs: 420,
+        overallSavingsBytes: 56000,
+        items: [
+          {
+            url: 'https://static.parastorage.com/services/custom-embed/head-widget.css',
+            totalBytes: 56000,
+            wastedMs: 420,
+          },
+        ],
+      });
+      audits['unused-javascript'] = makeOppAudit({
+        id: 'unused-javascript',
+        title: 'Reduce unused JavaScript',
+        description: 'Remove unused custom code integrations from the page bundle.',
+        score: 0.52,
+        displayValue: 'Potential savings of 128 KiB',
+        overallSavingsMs: 310,
+        overallSavingsBytes: 131072,
+        items: [
+          {
+            url: 'https://static.parastorage.com/services/wix-thunderbolt/dist/main.bundle.min.js',
+            totalBytes: 245000,
+            wastedBytes: 131072,
+          },
+        ],
+      });
+      audits['modern-image-formats'] = makeOppAudit({
+        id: 'modern-image-formats',
+        title: 'Serve images in next-gen formats',
+        description: 'Ensure media assets are delivered in WebP via Wix Media Manager.',
+        score: 0.61,
+        displayValue: 'Potential savings of 175 KiB',
+        overallSavingsMs: 240,
+        overallSavingsBytes: 179200,
+        items: [
+          {
+            url: 'https://static.wixstatic.com/media/sourdough-oven-hero.jpg',
+            totalBytes: 262000,
+            wastedBytes: 179200,
+          },
+        ],
+      });
+    });
+  }
+
+  return JSON.parse(JSON.stringify(TEST_LIGHTHOUSE_DATA)) as LighthouseReportResponse;
 }

@@ -17,6 +17,7 @@ import {
 } from '../lib/crux-service';
 import { download, slug } from './utils';
 import type { Studio } from './context';
+import { isHttpUrl } from '../lib/url';
 
 export function createCruxView(studio: Studio) {
   const { $, $$, esc, state } = studio;
@@ -38,7 +39,10 @@ export function createCruxView(studio: Studio) {
     const { getTestCruxData } = await import('../lib/test-data');
     state.cruxData = getTestCruxData();
     renderCruxReport();
-    if (state.data) studio.renderSummary();
+    if (state.data) {
+      studio.renderSummary();
+      studio.renderReport();
+    }
   }
 
   /** Re-applies the saved default scope/device to the toolbar selects. */
@@ -50,7 +54,7 @@ export function createCruxView(studio: Studio) {
   /** Resets the CrUX view for a newly loaded page; testCrux is the offline fixture, if any. */
   function resetCruxForPage(url: string, testCrux: CruxApiResponse | null): void {
     if (cruxTargetA) {
-      cruxTargetA.value = /^https?:\/\//i.test(url) ? url : '';
+      cruxTargetA.value = isHttpUrl(url) ? url : '';
     }
     state.cruxCompare = null;
     state.cruxData = testCrux;
@@ -158,7 +162,7 @@ export function createCruxView(studio: Studio) {
 
     const rawA =
       cruxTargetA?.value.trim() ||
-      (state.data?.url && /^https?:\/\//i.test(state.data.url)
+      (isHttpUrl(state.data?.url)
         ? state.data.url
         : '');
     if (!rawA) {
@@ -262,7 +266,10 @@ export function createCruxView(studio: Studio) {
       state.cruxLoading = false;
       updateCruxToolbarUi();
       renderCruxReport();
-      if (state.data) studio.renderSummary();
+      if (state.data) {
+      studio.renderSummary();
+      studio.renderReport();
+    }
     }
   }
 
@@ -301,13 +308,7 @@ export function createCruxView(studio: Studio) {
       }
 
       const { labelA, labelB, resA, resB } = state.cruxCompare;
-      cruxReportContainer.innerHTML = `
-        ${renderCruxComparisonHtml(labelA, labelB, resA, resB)}
-        <div class="crux-citation-bar">
-          <span class="tag-bing">Source: Google Chrome UX Report (CrUX) API</span>
-          <span class="muted small">28-day rolling field collection window · Client-supplied credentials.</span>
-        </div>
-      `;
+      cruxReportContainer.innerHTML = renderCruxComparisonHtml(labelA, labelB, resA, resB);
       return;
     }
 
@@ -476,23 +477,6 @@ export function createCruxView(studio: Studio) {
             </section>`
           : ''
       }
-
-      <div class="crux-citation-bar">
-        <span class="${res.isTestFixture ? 'crux-badge crux-badge-warn' : 'tag-bing'}">
-          ${
-            res.isTestFixture
-              ? 'Offline Test Fixture (Simulated CrUX Field Metrics)'
-              : esc(res.citation || 'Source: Google Chrome UX Report (CrUX) API')
-          }
-        </span>
-        <span class="muted small">
-          ${
-            res.isTestFixture
-              ? 'Simulated 28-day & 40-week metrics from src/lib/test-data.ts. Connect a Google CrUX API key in Integrations to replace with live field data.'
-              : 'Live field telemetry fetched directly using your browser-stored Google CrUX API key.'
-          }
-        </span>
-      </div>
     `;
   }
 

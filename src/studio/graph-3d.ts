@@ -778,7 +778,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
           }
           if (sr >= 10) {
             const count = kwCount(n);
-            ctx.font = `500 ${Math.round(Math.min(14, sr * 0.75))}px "DM Mono", ui-monospace, monospace`;
+            ctx.font = `500 ${Math.round(Math.min(14, sr * 0.75))}px system-ui, -apple-system, sans-serif`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillStyle = toRgba(cText, alpha);
@@ -845,9 +845,9 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
           : '';
         const text = trunc(n.label, isHub ? 30 : 26);
         const nameFont = isHub
-          ? `600 ${n.type === 'root' ? 13.5 : 12.5}px Inter, -apple-system, sans-serif`
-          : `${hot ? 600 : 500} 11px Inter, -apple-system, sans-serif`;
-        const tagFont = `500 9px "DM Mono", ui-monospace, monospace`;
+          ? `600 ${n.type === 'root' ? 14 : 13}px system-ui, -apple-system, sans-serif`
+          : `${hot ? 600 : 500} 12px system-ui, -apple-system, sans-serif`;
+        const tagFont = `600 10px system-ui, -apple-system, sans-serif`;
         ctx.font = nameFont;
         const textW = ctx.measureText(text).width;
         ctx.font = tagFont;
@@ -1357,7 +1357,7 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
           return `<g>${mark}${lbl}</g>`;
         })
         .join('');
-      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="background:${cSurface};font-family:Inter,sans-serif">${lines}${circles}</svg>`;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" style="background:${cSurface};font-family:system-ui,-apple-system,sans-serif">${lines}${circles}</svg>`;
     };
 
     state._graph = {

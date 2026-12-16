@@ -26,7 +26,8 @@ describe('security headers', () => {
       })
     );
     expect(directives['script-src']).toEqual(["'self'"]);
-    expect(directives['connect-src']).toEqual(["'self'"]);
+    // Only our own API, plus Google PageSpeed (Lighthouse runs from the browser).
+    expect(directives['connect-src']).toEqual(["'self'", 'https://www.googleapis.com']);
     expect(directives['object-src']).toEqual(["'none'"]);
   });
 

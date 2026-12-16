@@ -152,6 +152,13 @@ export function createOverviewView(studio: Studio) {
           ? `<button type="button" class="btn-table-key-link" data-jump-nav="ux">Open UX Report →</button>`
           : `<button type="button" class="btn-table-key-link" data-action="open-keys">+ Connect CrUX API</button>`;
 
+    const lhCats = state.lighthouseData?.lighthouseResult?.categories;
+    const lhChip = state.lighthouseLoading
+      ? `<span class="muted small">Running Lighthouse…</span>`
+      : lhCats
+        ? `<button type="button" class="btn-table-key-link" data-jump-nav="lighthouse" title="${esc(state.lighthouseData?.citation || 'Source: Google Lighthouse')}">P ${lhCats.performance?.score != null ? Math.round(lhCats.performance.score * 100) : '–'} · A ${lhCats.accessibility?.score != null ? Math.round(lhCats.accessibility.score * 100) : '–'} · SEO ${lhCats.seo?.score != null ? Math.round(lhCats.seo.score * 100) : '–'}</button>`
+        : `<button type="button" class="btn-table-key-link" data-jump-nav="lighthouse">Open Lighthouse →</button>`;
+
     const overviewEl = $('#overview-content');
     if (overviewEl) {
       overviewEl.innerHTML = `
@@ -243,6 +250,26 @@ export function createOverviewView(studio: Studio) {
                   </div>
                   <div class="snapshot-bing-col">
                     ${cruxSummaryChip}
+                  </div>
+                </div>
+                <div class="snapshot-row">
+                  <div class="snapshot-meta">
+                    <div class="snapshot-title-line">
+                      <span class="status-dot-sm ${lhCats ? (Number(lhCats.seo?.score ?? 0) >= 0.9 ? 'dot-good' : 'dot-amber') : 'dot-cyan'}"></span>
+                      <span class="snapshot-url">Google Lighthouse Audit</span>
+                    </div>
+                    <div class="snapshot-sub">
+                      ${
+                        state.lighthouseData?.isTestFixture
+                          ? 'Synthetic LHR v12 fixture · Run Lighthouse for live scores'
+                          : lhCats
+                            ? 'Performance, Accessibility, Best Practices & SEO'
+                            : 'Run simulated Lighthouse lab audit or import .lhr.json'
+                      }
+                    </div>
+                  </div>
+                  <div class="snapshot-bing-col">
+                    ${lhChip}
                   </div>
                 </div>
               </div>

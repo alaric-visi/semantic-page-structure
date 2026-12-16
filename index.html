@@ -13,11 +13,6 @@
   <meta name="twitter:title" content="Semantic Page Structure — Topical Authority &amp; Heading Hierarchy Studio" />
   <meta name="twitter:description" content="Scrape any web page to rebuild its heading hierarchy, score key phrases for on-page SEO relevance (0–100) and map topic clusters in an interactive knowledge graph." />
 
-  <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
-
   <!-- Structured Data -->
   <script type="application/ld+json">
   {
@@ -139,6 +134,14 @@
                 <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
               </svg>
               <span>UX Report (CrUX)</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="lighthouse" data-tab="lighthouse">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <polygon points="12 2 15 9 9 9 12 2"/>
+                <path d="M9 9l-2 13h10L15 9"/>
+                <path d="M3 7l3 1M21 7l-3 1M4 11h2M18 11h2"/>
+              </svg>
+              <span>Lighthouse</span>
             </button>
             <button type="button" class="nav-item" data-nav="text" data-tab="text">
               <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
@@ -508,6 +511,64 @@
                 <button type="button" class="btn btn-xs" id="btnCruxDownloadJson">Download JSON</button>
               </div>
               <div id="cruxReportContainer" class="crux-report-scroll"></div>
+            </section>
+
+            <!-- VIEW 7: GOOGLE LIGHTHOUSE REPORT -->
+            <section class="view-panel" id="p-lighthouse">
+              <div class="toolbar lh-toolbar">
+                <div class="seg" id="lhStrategySeg" role="group" aria-label="Lighthouse Device Strategy">
+                  <button type="button" data-v="mobile" class="on">Mobile</button>
+                  <button type="button" data-v="desktop">Desktop</button>
+                </div>
+                <input id="lhTargetUrl" type="text" class="text-input mono crux-url-input" placeholder="https://example.com/page" aria-label="Lighthouse Target URL" />
+                <button type="button" class="btn btn-sm btn-primary-action" id="btnRunLighthouse">Run Lighthouse</button>
+                <input type="file" id="lhImportFile" accept=".json,application/json" hidden />
+                <button type="button" class="btn btn-xs" id="btnImportLhr" title="Load a local .lhr.json report from GoogleChrome/lighthouse CLI or DevTools">Import .lhr.json</button>
+                <select id="lhDemoBuildSel" class="select-input select-compact" aria-label="Load Sample Site Build" title="Load synthetic Lighthouse reports for different platform builds to compare Stack Packs">
+                  <option value="">Sample Build…</option>
+                  <option value="wordpress">Demo: WordPress</option>
+                  <option value="wordpress-rocket">Demo: WP + WP Rocket</option>
+                  <option value="nextjs-react">Demo: Next.js + React</option>
+                  <option value="angular">Demo: Angular SPA</option>
+                  <option value="drupal-nitropack">Demo: Drupal + NitroPack</option>
+                  <option value="magento">Demo: Magento Store</option>
+                  <option value="nuxt">Demo: Nuxt Docs</option>
+                  <option value="wix">Demo: Wix Site</option>
+                </select>
+                <span class="spacer"></span>
+                <button type="button" class="btn btn-xs" id="btnLhCopyMd">Copy Markdown</button>
+                <button type="button" class="btn btn-xs" id="btnLhDownloadJson">Download LHR JSON</button>
+              </div>
+              <div class="toolbar lh-filterbar">
+                <div class="seg" id="lhFilterSeg" role="group" aria-label="Lighthouse Category Filter">
+                  <button type="button" data-v="overview" class="on">All Summary</button>
+                  <button type="button" data-v="performance">Performance</button>
+                  <button type="button" data-v="accessibility">Accessibility</button>
+                  <button type="button" data-v="best-practices">Best Practices</button>
+                  <button type="button" data-v="seo">SEO</button>
+                  <button type="button" data-v="diagnostics">Diagnostics &amp; Entities</button>
+                </div>
+                <select id="lhStackPackSel" class="select-input select-compact" aria-label="Platform Stack Pack">
+                  <option value="auto" selected>Stack: Auto-detect</option>
+                  <option value="wordpress">WordPress</option>
+                  <option value="wp-rocket">WP Rocket</option>
+                  <option value="next.js">Next.js</option>
+                  <option value="react">React</option>
+                  <option value="angular">Angular</option>
+                  <option value="nuxt">Nuxt</option>
+                  <option value="gatsby">Gatsby</option>
+                  <option value="drupal">Drupal</option>
+                  <option value="magento">Magento</option>
+                  <option value="joomla">Joomla</option>
+                  <option value="wix">Wix</option>
+                  <option value="nitropack">NitroPack</option>
+                  <option value="ezoic">Ezoic</option>
+                  <option value="octobercms">October CMS</option>
+                  <option value="amp">AMP</option>
+                </select>
+                <input type="search" id="lhAuditSearch" class="text-input jg-search-input" placeholder="Filter audits by title, id or element…" aria-label="Filter Lighthouse audits" />
+              </div>
+              <div id="lhReportContainer" class="lh-report-scroll"></div>
             </section>
           </div>
         </section>
@@ -880,6 +941,103 @@
                 </form>
               </article>
 
+              <!-- GOOGLE LIGHTHOUSE (PAGESPEED v5) API (ACTIVE) -->
+              <article class="api-card api-card-active" id="card-lighthouse-api">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon lh-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 15 9 9 9 12 2"/>
+                        <path d="M9 9l-2 13h10L15 9"/>
+                        <path d="M3 7l3 1M21 7l-3 1"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">Google Lighthouse API</h2>
+                      <span class="api-provider-capability">Performance, Accessibility, Best Practices &amp; SEO</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status" id="lhCardStatus">
+                    <span class="status-dot dot-inactive"></span>
+                    <span class="status-label">Optional (Anonymous Ready)</span>
+                  </div>
+                </div>
+
+                <p class="api-card-desc">
+                  Runs official <code>GoogleChrome/lighthouse</code> audits via PageSpeed Insights v5 (or accepts imported <code>.lhr.json</code> files). Works anonymously or with a dedicated Google API key for higher quota.
+                </p>
+
+                <form class="api-card-form" id="formLhKey">
+                  <div class="form-group">
+                    <label for="lhApiKeyInput" class="form-label">
+                      <span>Google PageSpeed / Lighthouse API Key (Optional)</span>
+                      <a href="https://console.cloud.google.com/apis/library/pagespeedonline.googleapis.com" target="_blank" rel="noopener noreferrer" class="link-external">Enable PSI API &nearr;</a>
+                    </label>
+                    <div class="input-with-tools">
+                      <input
+                        type="password"
+                        id="lhApiKeyInput"
+                        class="text-input font-mono"
+                        placeholder="AIzaSy… (Optional — leave blank for anonymous / CrUX key fallback)"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                      <button type="button" class="btn-input-icon" id="btnToggleLhKeyVis" title="Show / hide key">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="btn-input-icon" id="btnClearLhKeyInput" title="Clear input">
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="lhDefaultStrategy" class="form-label">Default Emulation Strategy</label>
+                      <select id="lhDefaultStrategy" class="select-input">
+                        <option value="mobile" selected>Mobile (Moto G / 4G)</option>
+                        <option value="desktop">Desktop (1350px / Broadband)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="lhReuseCruxCheck" checked />
+                      <span>Use saved Google CrUX API key if no dedicated Lighthouse key is entered</span>
+                    </label>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="lhAutoFetchCheck" />
+                      <span>Automatically run Lighthouse when analysing a live page URL</span>
+                    </label>
+                  </div>
+
+                  <div class="api-card-citation-notice">
+                    <span class="tag-bing">Citation Guarantee</span>
+                    <span>Live audits are attributed to <b>Source: Google Lighthouse (PageSpeed Insights v5 API)</b> alongside Lighthouse version, throttling profile and capture timestamp.</span>
+                  </div>
+
+                  <div class="api-card-actions">
+                    <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveLhKey">
+                      Save Settings
+                    </button>
+                    <button type="button" class="btn btn-sm" id="btnTestLhKey">
+                      Test Connection
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveLhKey">
+                      Clear Config
+                    </button>
+                  </div>
+
+                  <div class="api-test-feedback" id="lhTestFeedback" hidden></div>
+                </form>
+              </article>
+
               <!-- OPENAI -->
               <article class="api-card api-card-disabled">
                 <div class="api-card-header">
@@ -973,15 +1131,6 @@
           </div>
         </section>
       </main>
-
-      <footer class="app-status-footer">
-        <span class="status-badge">
-          <span class="status-badge-dot" aria-hidden="true"></span>
-          <span id="status-text">Ready</span>
-        </span>
-        <span class="footer-sources" id="output-footer-meta">Awaiting page analysis</span>
-        <span class="footer-privacy">Exports: SVG &middot; CSV &middot; TXT &middot; Markdown &middot; PDF</span>
-      </footer>
     </div>
 
     <div id="tip" role="tooltip"></div>

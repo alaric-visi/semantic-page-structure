@@ -30,10 +30,21 @@ export interface SeodataApiConfig {
   lastError?: string;
 }
 
+export interface LighthouseApiConfig {
+  key: string;
+  defaultStrategy?: 'mobile' | 'desktop';
+  autoFetch?: boolean;
+  reuseCruxKey?: boolean;
+  lastTested?: string;
+  isValid?: boolean;
+  lastError?: string;
+}
+
 export interface StoredApiKeys {
   bing?: BingApiConfig;
   crux?: CruxApiConfig;
   seodata?: SeodataApiConfig;
+  lighthouse?: LighthouseApiConfig;
   google?: { key: string };
   openai?: { key: string };
 }
@@ -62,108 +73,84 @@ export function saveStoredApiKeys(keys: StoredApiKeys): void {
   }
 }
 
-export function getBingConfig(): BingApiConfig | null {
-  const keys = getStoredApiKeys();
-  if (keys.bing && keys.bing.key && keys.bing.key.trim()) {
-    return keys.bing;
-  }
-  return null;
-}
+type ProviderId = 'bing' | 'crux' | 'seodata' | 'lighthouse';
+type ConfigOf<K extends ProviderId> = NonNullable<StoredApiKeys[K]>;
 
-export function saveBingConfig(cfg: Partial<BingApiConfig>): StoredApiKeys {
-  const current = getStoredApiKeys();
-  const existing = current.bing || {
-    key: '',
-    serviceType: 'webmaster',
-    market: 'en-US',
-    autoFetch: true,
+const hasKey = (cfg: { key?: string }): boolean => Boolean(cfg.key?.trim());
+
+/**
+ * get/save/remove for one provider's settings inside the shared localStorage
+ * entry. `isUsable` decides when get() reports the provider as configured;
+ * `defaults` fill in a first save.
+ */
+function providerStore<K extends ProviderId>(
+  id: K,
+  defaults: Omit<ConfigOf<K>, 'key'>,
+  isUsable: (cfg: ConfigOf<K>) => boolean,
+) {
+  return {
+    get(): ConfigOf<K> | null {
+      const cfg = getStoredApiKeys()[id] as ConfigOf<K> | undefined;
+      return cfg && isUsable(cfg) ? cfg : null;
+    },
+    save(patch: Partial<ConfigOf<K>>): StoredApiKeys {
+      const current = getStoredApiKeys();
+      const existing = (current[id] ?? { ...defaults, key: '' }) as ConfigOf<K>;
+      current[id] = {
+        ...existing,
+        ...patch,
+        key: (patch.key ?? existing.key).trim(),
+      } as StoredApiKeys[K];
+      saveStoredApiKeys(current);
+      return current;
+    },
+    remove(): StoredApiKeys {
+      const current = getStoredApiKeys();
+      delete current[id];
+      saveStoredApiKeys(current);
+      return current;
+    },
   };
-  const updated: BingApiConfig = {
-    ...existing,
-    ...cfg,
-    key: (cfg.key ?? existing.key).trim(),
-  };
-  current.bing = updated;
-  saveStoredApiKeys(current);
-  return current;
 }
 
-export function removeBingConfig(): StoredApiKeys {
-  const current = getStoredApiKeys();
-  delete current.bing;
-  saveStoredApiKeys(current);
-  return current;
-}
+const bing = providerStore(
+  'bing',
+  { serviceType: 'webmaster', market: 'en-US', autoFetch: true },
+  hasKey,
+);
+export const getBingConfig = bing.get;
+export const saveBingConfig = bing.save;
+export const removeBingConfig = bing.remove;
 
-export function getCruxConfig(): CruxApiConfig | null {
-  const keys = getStoredApiKeys();
-  if (keys.crux && keys.crux.key && keys.crux.key.trim()) {
-    return keys.crux;
-  }
-  return null;
-}
+const crux = providerStore(
+  'crux',
+  { defaultScope: 'url', defaultDevice: '', autoFetch: true },
+  hasKey,
+);
+export const getCruxConfig = crux.get;
+export const saveCruxConfig = crux.save;
+export const removeCruxConfig = crux.remove;
 
-export function saveCruxConfig(cfg: Partial<CruxApiConfig>): StoredApiKeys {
-  const current = getStoredApiKeys();
-  const existing = current.crux || {
-    key: '',
-    defaultScope: 'url',
-    defaultDevice: '',
-    autoFetch: true,
-  };
-  const updated: CruxApiConfig = {
-    ...existing,
-    ...cfg,
-    key: (cfg.key ?? existing.key).trim(),
-  };
-  current.crux = updated;
-  saveStoredApiKeys(current);
-  return current;
-}
+// seodata.dev also works without a key on its anonymous free tier.
+const seodata = providerStore(
+  'seodata',
+  { country: 'us', autoFetch: true, useAnonymousFree: false },
+  (cfg) => hasKey(cfg) || Boolean(cfg.useAnonymousFree),
+);
+export const getSeodataConfig = seodata.get;
+export const saveSeodataConfig = seodata.save;
+export const removeSeodataConfig = seodata.remove;
 
-export function removeCruxConfig(): StoredApiKeys {
-  const current = getStoredApiKeys();
-  delete current.crux;
-  saveStoredApiKeys(current);
-  return current;
-}
-
-export function getSeodataConfig(): SeodataApiConfig | null {
-  const keys = getStoredApiKeys();
-  if (
-    keys.seodata &&
-    ((keys.seodata.key && keys.seodata.key.trim()) ||
-      keys.seodata.useAnonymousFree)
-  ) {
-    return keys.seodata;
-  }
-  return null;
-}
-
-export function saveSeodataConfig(cfg: Partial<SeodataApiConfig>): StoredApiKeys {
-  const current = getStoredApiKeys();
-  const existing = current.seodata || {
-    key: '',
-    country: 'us',
-    autoFetch: true,
-    useAnonymousFree: false,
-  };
-  const updated: SeodataApiConfig = {
-    ...existing,
-    ...cfg,
-    key: (cfg.key ?? existing.key).trim(),
-  };
-  current.seodata = updated;
-  saveStoredApiKeys(current);
-  return current;
-}
-
-export function removeSeodataConfig(): StoredApiKeys {
-  const current = getStoredApiKeys();
-  delete current.seodata;
-  saveStoredApiKeys(current);
-  return current;
-}
+// Lighthouse works without a key (anonymous PageSpeed quota, or the CrUX key),
+// so any saved settings count as configured.
+const lighthouse = providerStore(
+  'lighthouse',
+  { defaultStrategy: 'mobile', autoFetch: false, reuseCruxKey: true },
+  () => true,
+);
+export const getLighthouseConfig = lighthouse.get;
+export const saveLighthouseConfig = lighthouse.save;
+export const removeLighthouseConfig = lighthouse.remove;
 
 export function clearAllApiKeys(): void {
   if (typeof window === 'undefined' || !window.localStorage) return;

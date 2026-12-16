@@ -4,7 +4,8 @@
  * so no server-side secret environment variables are required.
  */
 
-import { jsonResponse, upstreamStatus } from './http-json';
+import { errorResponse, jsonResponse, upstreamStatus } from './http-json';
+import { withHttpsScheme } from './url';
 
 const RECORD_ENDPOINT = 'https://chromeuxreport.googleapis.com/v1/records:queryRecord';
 const HISTORY_ENDPOINT = 'https://chromeuxreport.googleapis.com/v1/records:queryHistoryRecord';
@@ -31,7 +32,7 @@ const VALID_FORM_FACTORS = new Set(['', 'PHONE', 'DESKTOP', 'TABLET']);
 function normalizeTarget(raw: string): URL | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
-  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  const withProtocol = withHttpsScheme(trimmed);
   try {
     const parsed = new URL(withProtocol);
     if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
@@ -53,31 +54,21 @@ export interface CruxProxyPayload {
 
 export async function handleCruxRequest(request: Request): Promise<Response> {
   if (request.method !== 'POST') {
-    return jsonResponse(
-      { error: { code: 'METHOD_NOT_ALLOWED', message: 'POST only.' } },
-      405,
-    );
+    return errorResponse('METHOD_NOT_ALLOWED', 'POST only.', 405);
   }
 
   let payload: CruxProxyPayload;
   try {
     payload = (await request.json()) as CruxProxyPayload;
   } catch {
-    return jsonResponse(
-      { error: { code: 'BAD_REQUEST', message: 'Request body must be valid JSON.' } },
-      400,
-    );
+    return errorResponse('BAD_REQUEST', 'Request body must be valid JSON.', 400);
   }
 
   const apiKey = (payload.apiKey || '').trim();
   if (!apiKey) {
-    return jsonResponse(
-      {
-        error: {
-          code: 'MISSING_API_KEY',
-          message: 'Please provide your Google CrUX API key on the Integrations page.',
-        },
-      },
+    return errorResponse(
+      'MISSING_API_KEY',
+      'Please provide your Google CrUX API key on the Integrations page.',
       400,
     );
   }
@@ -102,13 +93,10 @@ export async function handleCruxRequest(request: Request): Promise<Response> {
         } catch {
           // ignore
         }
-        return jsonResponse(
-          {
-            error: {
-              code: testRes.status === 401 || testRes.status === 403 ? 'AUTH_ERROR' : 'UPSTREAM_ERROR',
-              message: errMsg,
-            },
-          },
+        const isAuth = testRes.status === 401 || testRes.status === 403;
+        return errorResponse(
+          isAuth ? 'AUTH_ERROR' : 'UPSTREAM_ERROR',
+          errMsg,
           upstreamStatus(testRes.status),
         );
       }
@@ -127,28 +115,19 @@ export async function handleCruxRequest(request: Request): Promise<Response> {
       );
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);
-      return jsonResponse(
-        { error: { code: 'PROXY_ERROR', message: `Failed to reach CrUX API: ${msg}` } },
-        502,
-      );
+      return errorResponse('PROXY_ERROR', `Failed to reach CrUX API: ${msg}`, 502);
     }
   }
 
   const parsedUrl = normalizeTarget(payload.target || '');
   if (!parsedUrl) {
-    return jsonResponse(
-      { error: { code: 'INVALID_URL', message: 'Please enter a valid http(s) URL or domain.' } },
-      400,
-    );
+    return errorResponse('INVALID_URL', 'Please enter a valid http(s) URL or domain.', 400);
   }
 
   const scope: 'url' | 'origin' = payload.scope === 'origin' ? 'origin' : 'url';
   const formFactor = (payload.formFactor || '').toUpperCase();
   if (!VALID_FORM_FACTORS.has(formFactor)) {
-    return jsonResponse(
-      { error: { code: 'INVALID_FORM_FACTOR', message: 'Invalid formFactor value.' } },
-      400,
-    );
+    return errorResponse('INVALID_FORM_FACTOR', 'Invalid formFactor value.', 400);
   }
 
   const includeHistory = payload.includeHistory !== false;
@@ -218,21 +197,14 @@ export async function handleCruxRequest(request: Request): Promise<Response> {
       }
 
       if (recordRes.status === 401 || recordRes.status === 403) {
-        return jsonResponse(
-          {
-            error: {
-              code: 'AUTH_ERROR',
-              message: 'CrUX API authentication failed. Please check your Google CrUX API key on the Integrations page.',
-            },
-          },
+        return errorResponse(
+          'AUTH_ERROR',
+          'CrUX API authentication failed. Please check your Google CrUX API key on the Integrations page.',
           recordRes.status,
         );
       }
 
-      return jsonResponse(
-        { error: { code: 'UPSTREAM_ERROR', message: upstreamMessage } },
-        recordRes.status,
-      );
+      return errorResponse('UPSTREAM_ERROR', upstreamMessage, recordRes.status);
     }
 
     const recordData = (await recordRes.json()) as {
@@ -266,9 +238,6 @@ export async function handleCruxRequest(request: Request): Promise<Response> {
     );
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unexpected network error';
-    return jsonResponse(
-      { error: { code: 'PROXY_ERROR', message: `Failed to reach CrUX API: ${message}` } },
-      502,
-    );
+    return errorResponse('PROXY_ERROR', `Failed to reach CrUX API: ${message}`, 502);
   }
 }

@@ -584,7 +584,7 @@ export function createGraphView(studio: Studio) {
     const clone = svgEl.cloneNode(true) as SVGSVGElement;
     clone.setAttribute(
       'style',
-      `background:${css('--bg-base')};font-family:Inter,sans-serif`
+      `background:${css('--bg-base')};font-family:system-ui,-apple-system,sans-serif`
     );
     clone.querySelectorAll('text').forEach((t) => {
       t.setAttribute('fill', css('--text-primary'));

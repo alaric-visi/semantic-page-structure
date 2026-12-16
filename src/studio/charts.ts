@@ -1,5 +1,5 @@
 /** Small SVG charts used by the overview dashboard and the detail inspector. */
-import { escHtml as esc } from '../lib/crux-service';
+import { escHtml as esc } from '../lib/html';
 import type { ClusterEntry } from '../lib/types';
 import { trunc } from './utils';
 

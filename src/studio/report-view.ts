@@ -1,4 +1,27 @@
 import * as d3 from 'd3';
+import {
+  CRUX_METRICS,
+  buildCruxMarkdown,
+  formatCruxDate,
+  formatCruxMetricValue,
+  getCruxRating,
+  getCwvVerdict,
+  toNum,
+} from '../lib/crux-service';
+import {
+  buildLighthouseMarkdown,
+  extractCategoryAudits,
+  extractLabMetrics,
+  extractLighthouseCategories,
+  extractOpportunities,
+  formatBytesCompact,
+  formatMsCompact,
+  renderLhDescriptionHtml,
+} from '../lib/lighthouse-service';
+import {
+  resolveLighthouseStackPacks,
+  summarizeStackPackGuidance,
+} from '../lib/lighthouse-stack-packs';
 import type { SectionEntry } from '../lib/types';
 import type { Studio } from './context';
 import { download, slug } from './utils';
@@ -49,6 +72,171 @@ export function createReportView(studio: Studio) {
       : 0;
     const clusters = d.clusters.filter((c) => c.id !== 'c_other');
     return { d, m, main, secs, avg, clusters };
+  }
+
+  function renderCruxAuditSectionHtml(): string {
+    const res = state.cruxData?.record ? state.cruxData : state.cruxCompare?.resA;
+    if (!res?.record) {
+      const msg = state.cruxData?.error?.message
+        ? `CrUX query notice: ${esc(state.cruxData.error.message)}`
+        : 'No CrUX real-user UX data is loaded yet. Open UX Report (CrUX) to query live Google CrUX metrics or load a sample fixture.';
+      return `
+        <h2>UX Report (CrUX) findings</h2>
+        <p class="muted">${msg}</p>
+      `;
+    }
+
+    const rec = res.record;
+    const verdict = getCwvVerdict(rec.metrics);
+    const target = rec.key.url || rec.key.origin || res.meta?.requestedTarget || state.data?.url || '';
+    const scope = rec.key.origin ? 'Origin' : 'URL';
+    const device = rec.key.formFactor || 'All Devices';
+    const period = rec.collectionPeriod
+      ? `${formatCruxDate(rec.collectionPeriod.firstDate)} to ${formatCruxDate(rec.collectionPeriod.lastDate)}`
+      : '28-day collection window';
+
+    const rowsHtml = CRUX_METRICS.map((def) => {
+      const metricData = rec.metrics?.[def.key];
+      const p75 = metricData?.percentiles?.p75;
+      const rating = getCruxRating(def.key, p75);
+      const bins = metricData?.histogram || [];
+      const shareStr =
+        bins.length >= 3
+          ? `${((bins[0]?.density || 0) * 100).toFixed(0)}% Good · ${((bins[1]?.density || 0) * 100).toFixed(0)}% Needs Work · ${((bins[2]?.density || 0) * 100).toFixed(0)}% Poor`
+          : '–';
+      return `<tr>
+        <td><b>${esc(def.shortName)}</b> · ${esc(def.name)}</td>
+        <td class="num"><b>${esc(formatCruxMetricValue(p75, def.key))}</b></td>
+        <td><span class="crux-badge ${esc(rating.cls)}">${esc(rating.label)}</span></td>
+        <td class="muted">${esc(shareStr)}</td>
+      </tr>`;
+    }).join('');
+
+    const lcpPhases = [
+      ['TTFB', rec.metrics?.largest_contentful_paint_image_time_to_first_byte?.percentiles?.p75],
+      ['Load Delay', rec.metrics?.largest_contentful_paint_image_resource_load_delay?.percentiles?.p75],
+      ['Load Duration', rec.metrics?.largest_contentful_paint_image_resource_load_duration?.percentiles?.p75],
+      ['Render Delay', rec.metrics?.largest_contentful_paint_image_element_render_delay?.percentiles?.p75],
+    ]
+      .map(([lbl, val]) => {
+        const ms = toNum(val as number | string | undefined);
+        return ms !== null ? `${lbl}: ${Math.round(ms)} ms` : null;
+      })
+      .filter((x): x is string => Boolean(x));
+
+    return `
+      <h2>UX Report (CrUX) findings</h2>
+      <p><span class="crux-badge ${esc(verdict.cls)}">${esc(verdict.label)}</span> · ${esc(scope)} scope (${esc(device)}) for <b>${esc(target)}</b> across ${esc(period)}${res.isTestFixture ? ' (Synthetic test fixture)' : ''}.</p>
+      <table class="mini">
+        <thead>
+          <tr><th>Metric</th><th class="num">p75</th><th>Status</th><th>Distribution Share</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      ${lcpPhases.length ? `<p class="small muted"><b>LCP Sub-Part Breakdown (p75):</b> ${esc(lcpPhases.join(' · '))}</p>` : ''}
+    `;
+  }
+
+  function renderLighthouseAuditSectionHtml(): string {
+    const res = state.lighthouseData;
+    const lhr = res?.lighthouseResult;
+    if (!lhr) {
+      const msg = res?.error?.message
+        ? `Lighthouse audit notice: ${esc(res.error.message)}`
+        : 'No Lighthouse report is loaded yet. Open Lighthouse to run a live PageSpeed Insights audit, import a .lhr.json file, or load a Sample Build.';
+      return `
+        <h2>Lighthouse &amp; Stack Pack findings</h2>
+        <p class="muted">${msg}</p>
+      `;
+    }
+
+    const activePacks = resolveLighthouseStackPacks(lhr, state.lighthouseStackPack);
+    const stackSummary = summarizeStackPackGuidance(lhr, activePacks);
+    const cats = extractLighthouseCategories(lhr);
+    const metrics = extractLabMetrics(lhr);
+    const opps = extractOpportunities(lhr);
+    const targetUrl =
+      lhr.finalDisplayedUrl || lhr.finalUrl || lhr.requestedUrl || res.requestedUrl || '';
+    const strategy = (res.strategy || lhr.configSettings?.formFactor || 'mobile').toUpperCase();
+    const captured = (lhr.fetchTime || res.analyzedAt || '').slice(0, 19).replace('T', ' ');
+
+    const catRows = cats
+      .map(
+        (c) => `<tr>
+          <td><b>${esc(c.title)}</b></td>
+          <td class="num"><b>${c.pct != null ? `${c.pct}/100` : 'N/A'}</b></td>
+          <td class="num">${c.passedCount}</td>
+          <td class="num">${c.failedCount}</td>
+        </tr>`,
+      )
+      .join('');
+
+    const metricRows = metrics
+      .map(
+        (m) => `<tr>
+          <td><b>${esc(m.shortName)}</b> · ${esc(m.title)}</td>
+          <td class="num"><b>${esc(m.displayValue)}</b></td>
+          <td class="num">${m.score != null ? `${Math.round(m.score * 100)}` : '–'}</td>
+          <td class="num">${m.weight > 0 ? `${m.weight}%` : 'Diagnostic'}</td>
+        </tr>`,
+      )
+      .join('');
+
+    const oppIssuesHtml = opps
+      .slice(0, 8)
+      .map((o) => {
+        const savings: string[] = [];
+        if (o.wastedMs > 0) savings.push(`${formatMsCompact(o.wastedMs)} estimated savings`);
+        if (o.wastedBytes > 0) savings.push(formatBytesCompact(o.wastedBytes));
+        return `<div class="issue"><span class="sev Medium">OPPORTUNITY</span><b>${renderLhDescriptionHtml(o.audit.title)}</b>${savings.length ? ` — ${esc(savings.join(', '))}` : ''}</div>`;
+      })
+      .join('');
+
+    const nonPerfFailingHtml = ['accessibility', 'best-practices', 'seo']
+      .flatMap((catId) => {
+        const title = lhr.categories?.[catId]?.title || catId;
+        return extractCategoryAudits(lhr, catId).failing.map((f) => ({ title, audit: f.audit }));
+      })
+      .slice(0, 8)
+      .map(
+        (item) =>
+          `<div class="issue"><span class="sev High">${esc(item.title)}</span><b>${renderLhDescriptionHtml(item.audit.title)}</b>${item.audit.displayValue ? ` (${esc(item.audit.displayValue)})` : ''}</div>`,
+      )
+      .join('');
+
+    const stackFixesHtml = stackSummary.actionable
+      .slice(0, 10)
+      .map(
+        (entry) =>
+          `<div class="issue" style="border-left-color:#9cc14a;background:rgba(156,193,74,0.06)"><span class="lh-pill-stack">${esc(entry.pack.title)}</span> <b>${esc(entry.auditTitle)}</b>${entry.displayValue ? ` (${esc(entry.displayValue)})` : ''}<div class="small muted" style="margin-top:4px">${renderLhDescriptionHtml(entry.advice)}</div></div>`,
+      )
+      .join('');
+
+    const stackNames = activePacks.length
+      ? activePacks
+          .map((p) => `${p.title} (${p.source === 'manual' ? 'Manual preview' : p.source === 'lhr' ? 'Lighthouse' : 'Page assets'})`)
+          .join(', ')
+      : 'None detected';
+
+    return `
+      <h2>Lighthouse &amp; Stack Pack findings</h2>
+      <p><b>${esc(strategy)}</b> emulation${lhr.lighthouseVersion ? ` (Lighthouse v${esc(lhr.lighthouseVersion)})` : ''} for <b>${esc(targetUrl)}</b>${captured ? ` · ${esc(captured)} UTC` : ''}${res.isTestFixture ? ' (Synthetic test fixture)' : ''}.<br><span class="small muted">Active Stack Packs: ${esc(stackNames)}</span></p>
+      <table class="mini">
+        <thead>
+          <tr><th>Category</th><th class="num">Score</th><th class="num">Passed</th><th class="num">Issues</th></tr>
+        </thead>
+        <tbody>${catRows}</tbody>
+      </table>
+      <h3>Lab Performance Metrics</h3>
+      <table class="mini">
+        <thead>
+          <tr><th>Metric</th><th class="num">Value</th><th class="num">Score</th><th class="num">Weight</th></tr>
+        </thead>
+        <tbody>${metricRows}</tbody>
+      </table>
+      ${oppIssuesHtml || nonPerfFailingHtml ? `<h3>Key Opportunities &amp; Failing Audits</h3>${oppIssuesHtml}${nonPerfFailingHtml}` : ''}
+      ${stackFixesHtml ? `<h3>Stack Pack Recommendations</h3>${stackFixesHtml}` : ''}
+    `;
   }
 
   function renderReport(): void {
@@ -143,7 +331,11 @@ export function createReportView(studio: Studio) {
       </div>
 
       <h2>How relevance is estimated</h2>
-      <p class="method">Every 1–4 word phrase on the page is a candidate. Its score adds placement weights (title 10, H1 8, URL 6, H2 5, meta description 5, H3 3, H4–H6 2, bold and alt text 1.5, anchor text 1) to body frequency with diminishing returns, plus bonuses for appearing early in the copy, being spread across many sections and being an exact match for the title/H1. Longer phrases get a specificity multiplier, and fragments that only appear inside a longer phrase are discounted. Scores are normalised so the strongest keyword is 100. Tiers: Primary ≥ 65, Secondary ≥ 45, Supporting ≥ 25, Long-tail below. Scores are on-page estimates only and don't include search volume or competition.</p>`;
+      <p class="method">Every 1–4 word phrase on the page is a candidate. Its score adds placement weights (title 10, H1 8, URL 6, H2 5, meta description 5, H3 3, H4–H6 2, bold and alt text 1.5, anchor text 1) to body frequency with diminishing returns, plus bonuses for appearing early in the copy, being spread across many sections and being an exact match for the title/H1. Longer phrases get a specificity multiplier, and fragments that only appear inside a longer phrase are discounted. Scores are normalised so the strongest keyword is 100. Tiers: Primary ≥ 65, Secondary ≥ 45, Supporting ≥ 25, Long-tail below. Scores are on-page estimates only and don't include search volume or competition.</p>
+
+      ${renderCruxAuditSectionHtml()}
+
+      ${renderLighthouseAuditSectionHtml()}`;
   }
 
   function buildMarkdown(): string {
@@ -233,6 +425,25 @@ export function createReportView(studio: Studio) {
         '',
         '*Seodata keyword volume data source: seodata.dev API (GET /v1/keyword) - Monthly search volume, CPC & competition.*'
       );
+    }
+
+    const cruxRes = state.cruxData?.record ? state.cruxData : state.cruxCompare?.resA;
+    L.push('');
+    if (cruxRes?.record) {
+      L.push(buildCruxMarkdown(cruxRes));
+    } else {
+      L.push('## UX Report (CrUX) findings', '', 'No CrUX real-user UX data loaded for this report.');
+    }
+
+    L.push('');
+    if (state.lighthouseData?.lighthouseResult) {
+      const lhMd = buildLighthouseMarkdown(state.lighthouseData, state.lighthouseStackPack).replace(
+        /^# /m,
+        '### ',
+      );
+      L.push('## Lighthouse & Stack Pack findings', '', lhMd);
+    } else {
+      L.push('## Lighthouse & Stack Pack findings', '', 'No Lighthouse audit report loaded for this report.');
     }
     return L.join('\n');
   }

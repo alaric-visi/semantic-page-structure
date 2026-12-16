@@ -8,14 +8,19 @@
  */
 import type * as d3 from 'd3';
 import type { AnalysisResult, KeywordEntry, SectionEntry } from '../lib/types';
-import { getCruxConfig } from '../lib/api-keys';
+import { getCruxConfig, getLighthouseConfig } from '../lib/api-keys';
+import { escHtml } from '../lib/html';
 import {
-  escHtml,
   type CruxApiResponse,
   type CruxFormFactor,
   type CruxScope,
   type CruxViewMode,
 } from '../lib/crux-service';
+import type {
+  LighthouseReportResponse,
+  LighthouseStrategy,
+  LighthouseViewFilter,
+} from '../lib/lighthouse-service';
 import type { JsonPath, PathFormat, SearchMatch } from '../lib/json-tools';
 
 export interface ClientKeyword extends KeywordEntry {
@@ -86,6 +91,12 @@ export type StudioState = {
     resA: CruxApiResponse;
     resB: CruxApiResponse;
   } | null;
+  lighthouseStrategy: LighthouseStrategy;
+  lighthouseFilter: LighthouseViewFilter;
+  lighthouseStackPack: string;
+  lighthouseSearch: string;
+  lighthouseLoading: boolean;
+  lighthouseData: LighthouseReportResponse | null;
 };
 
 export type NavRoute =
@@ -96,6 +107,7 @@ export type NavRoute =
   | 'text'
   | 'report'
   | 'ux'
+  | 'lighthouse'
   | 'keys';
 
 export const NAV_TITLES: Record<NavRoute, string> = {
@@ -106,6 +118,7 @@ export const NAV_TITLES: Record<NavRoute, string> = {
   text: 'Text Outline',
   report: 'Audit Report',
   ux: 'UX Report (CrUX)',
+  lighthouse: 'Lighthouse Audit',
   keys: 'Integrations',
 };
 
@@ -131,12 +144,18 @@ export interface StudioHooks {
   renderCruxReport(): void;
   applyCruxDefaults(): void;
   resetCruxForPage(url: string, testCrux: CruxApiResponse | null): void;
+  // lighthouse-view
+  runLighthouseAudit(): Promise<void>;
+  renderLighthouseReport(): void;
+  applyLighthouseDefaults(): void;
+  resetLighthouseForPage(url: string, testLighthouse: LighthouseReportResponse | null): void;
   // keys-view
   openApiKeysPage(): void;
   closeApiKeysPage(): void;
   syncBingFormFromStorage(): void;
   syncCruxFormFromStorage(): void;
   syncSeodataFormFromStorage(): void;
+  syncLighthouseFormFromStorage(): void;
   // overview-view
   renderSummary(): void;
   // shell (main.ts)
@@ -189,6 +208,12 @@ export function createInitialState(): StudioState {
     cruxLoading: false,
     cruxData: null,
     cruxCompare: null,
+    lighthouseStrategy: getLighthouseConfig()?.defaultStrategy || 'mobile',
+    lighthouseFilter: 'overview',
+    lighthouseStackPack: 'auto',
+    lighthouseSearch: '',
+    lighthouseLoading: false,
+    lighthouseData: null,
   };
 }
 

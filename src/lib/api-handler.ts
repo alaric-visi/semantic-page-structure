@@ -11,6 +11,7 @@ import {
   handleSeodataVolumeRequest,
   type SeodataVolumePayload,
 } from './seodata-handler';
+import { withHttpsScheme } from './url';
 
 const MAX_BODY_BYTES = 2 * 1024 * 1024; // 2 MB
 
@@ -51,9 +52,7 @@ export async function handleAnalyzeRequest(request: Request): Promise<Response> 
   let url = typeof payload.url === 'string' ? payload.url.trim() : '';
   const html = typeof payload.html === 'string' ? payload.html.trim() : '';
 
-  if (url && !/^https?:\/\//i.test(url)) {
-    url = 'https://' + url;
-  }
+  url = withHttpsScheme(url);
 
   try {
     if (html) {

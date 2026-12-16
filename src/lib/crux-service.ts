@@ -1,4 +1,6 @@
 import type { CruxApiConfig } from './api-keys';
+import { escHtml } from './html';
+import { withHttpsScheme } from './url';
 
 export type CruxScope = 'url' | 'origin';
 export type CruxFormFactor = '' | 'PHONE' | 'DESKTOP' | 'TABLET';
@@ -146,19 +148,6 @@ export const CRUX_METRIC_BY_KEY: Record<string, CruxMetricDef> = Object.fromEntr
 
 const cruxSessionCache = new Map<string, CruxApiResponse>();
 
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-};
-
-/** Escapes text for use in HTML content and in single- or double-quoted attributes. */
-export function escHtml(s: unknown): string {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
-}
-
 export function toNum(v: number | string | null | undefined): number | null {
   if (v === null || v === undefined || v === '') return null;
   const n = typeof v === 'number' ? v : parseFloat(v);
@@ -232,11 +221,7 @@ export function getCwvVerdict(metrics?: Record<string, CruxMetricData>) {
   };
 }
 
-export function normalizeCruxInputUrl(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return '';
-  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-}
+export const normalizeCruxInputUrl = withHttpsScheme;
 
 export async function testCruxKey(config: CruxApiConfig): Promise<CruxTestResponse> {
   const key = config.key.trim();
