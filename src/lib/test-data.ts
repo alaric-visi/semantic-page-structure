@@ -1,4 +1,4 @@
-import type { AnalysisResult } from './types';
+import type { AnalysisResult, OnPageScrapeSource } from './types';
 import type { CruxApiResponse } from './crux-service';
 import type { LighthouseReportResponse } from './lighthouse-service';
 
@@ -1173,7 +1173,260 @@ export const TEST_ANALYSIS_DATA: AnalysisResult = {
         'Title length is 76 characters (may truncate slightly past ~60 characters in SERP snippets).',
     },
   ],
+  onpage_source: {
+    kind: 'test',
+    label: 'https://example.co.uk/guides/technical-seo-architecture',
+    url: 'https://example.co.uk/guides/technical-seo-architecture',
+    title: 'Technical SEO Architecture: Crawlability, Heading Structure & Core Web Vitals',
+    via: 'Offline Test Fixture',
+    page: {
+      url: 'https://example.co.uk/guides/technical-seo-architecture',
+      headAvailable: true,
+      title: {
+        text: 'Technical SEO Architecture: Crawlability, Heading Structure & Core Web Vitals',
+        count: 1,
+      },
+      metaDescription: {
+        text: 'A practical engineering guide to technical SEO architecture, covering semantic HTML hierarchy, crawl budget optimisation, structured data, and Core Web Vitals.',
+        count: 1,
+      },
+      robots: {
+        content: 'index, follow',
+        noindex: false,
+        nofollow: false,
+      },
+      canonical: {
+        count: 1,
+        href: 'https://example.co.uk/guides/technical-seo-architecture',
+      },
+      lang: 'en-GB',
+      viewport: true,
+      og: {
+        title: 'Technical SEO Architecture: Engineering Guide',
+        description: 'Build crawlable site architecture, clean heading hierarchy, and fast Core Web Vitals.',
+        image: 'https://example.co.uk/assets/technical-seo-architecture-og.png',
+      },
+      twitterCard: 'summary_large_image',
+      hreflangCount: 2,
+      schema: {
+        types: ['TechArticle', 'FAQPage', 'BreadcrumbList'],
+        invalid: 0,
+      },
+      images: {
+        total: 9,
+        missingAlt: 2,
+        emptyAlt: 0,
+        missingExamples: ['crawl-waterfall-diagram.png', 'core-web-vitals-chart.webp'],
+        alts: [
+          'Technical SEO architecture blueprint diagram',
+          'Semantic HTML heading hierarchy tree',
+          'Topic clusters mapped under H2 and H3 headings',
+          'XML sitemap and robots.txt crawl budget flow',
+          'Internal linking pyramid reducing crawl depth',
+          'Largest Contentful Paint rendering pipeline',
+          'JSON-LD Schema entity graph preview',
+        ],
+      },
+      h1: ['Technical SEO Architecture for Modern Search Engines'],
+      ctaTexts: ['Download Technical Audit Checklist', 'Jump to Structured Data'],
+      hasPasswordField: false,
+      pageWords: 1120,
+      links: {
+        total: 32,
+        internal: 24,
+        external: 8,
+        nofollow: 1,
+        empty: 0,
+        generic: ['read more'],
+      },
+    },
+    http: {
+      status: 200,
+      statusText: 'OK',
+      requestedUrl: 'http://example.co.uk/guides/technical-seo-architecture',
+      finalUrl: 'https://example.co.uk/guides/technical-seo-architecture',
+      redirects: [
+        {
+          url: 'http://example.co.uk/guides/technical-seo-architecture',
+          status: 301,
+        },
+      ],
+      headers: {
+        'content-type': 'text/html; charset=utf-8',
+        'content-encoding': 'br',
+        'content-language': 'en-GB',
+        'cache-control': 'public, max-age=3600',
+        'x-robots-tag': 'index, follow',
+        server: 'Cloudflare',
+      },
+      timing: {
+        ttfbMs: 184,
+        totalMs: 295,
+      },
+      bytes: 68420,
+      transferBytes: 18940,
+      charset: 'utf-8',
+      truncated: false,
+    },
+    blocks: [
+      { type: 'heading', level: 1, text: 'Technical SEO Architecture for Modern Search Engines' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Strong technical SEO architecture connects crawlable site structure, predictable heading hierarchy and fast rendering into one resilient publishing system. When engineering teams treat technical SEO architecture as foundational infrastructure rather than a post-launch patch, search engines discover canonical pages faster and interpret topic clusters accurately.',
+      },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Across enterprise publications in London and global SaaS documentation hubs, crawl efficiency depends on removing duplicate parameter paths before Googlebot spends crawl budget on low-value URLs. Google engineers such as Martin Splitt have repeatedly noted that clean HTML structure lowers ambiguity when Google parses modern web pages.',
+      },
+      { type: 'heading', level: 2, text: 'Semantic HTML & Heading Hierarchy' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'A clean heading hierarchy establishes parent-child topical relationships across sections while semantic HTML landmarks isolate boilerplate navigation from primary prose. Keep one clear H1 per document and nest H2 and H3 subheadings without skipping heading depth levels so screen readers and search engines parse the outline cleanly.',
+      },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Guidance published by W3C encourages placing landmark elements such as main and article around core editorial content. Following W3C accessibility recommendations ensures passage ranking systems evaluate genuine topical support.',
+      },
+      { type: 'heading', level: 3, text: 'Structuring Topic Clusters Beneath Subheadings' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Grouping subheadings into coherent topic clusters helps passage-based ranking algorithms associate long-tail questions with your primary target keyword and core entity. Each H2 or H3 section should answer a distinct facet of user intent using focused body copy and supporting terminology.',
+      },
+      { type: 'list', level: 0, text: 'Map every primary topic cluster to a dedicated H2 branch with at least 150 words of supporting explanation.' },
+      { type: 'list', level: 0, text: 'Keep heading depth shallow enough that mobile readers can scan key arguments within seconds.' },
+      { type: 'heading', level: 2, text: 'Crawl Budget Management & Indexation Signals' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Crawl budget determines how rapidly search engines re-crawl updated documentation and discover newly published guides. Clean XML sitemaps, concise robots.txt directives and self-referencing canonical tags prevent wasted requests by Googlebot across session-tagged archives.',
+      },
+      {
+        type: 'para',
+        level: 0,
+        text: 'When canonical tags point consistently to the HTTPS origin over HTTP/2 or Cloudflare CDN edge nodes, duplicate URL variants consolidate authority instead of splitting ranking signals. Teams in London often configure Cloudflare cache rules alongside clean sitemaps to accelerate discovery.',
+      },
+      { type: 'heading', level: 2, text: 'Internal Linking & Crawl Depth' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Descriptive anchor text in internal linking transfers contextual authority across hub-and-spoke documentation without creating orphan pages buried deep inside pagination. Avoid vague anchor phrases and keep critical commercial and informational hubs within three clicks of the homepage.',
+      },
+      { type: 'heading', level: 2, text: 'Core Web Vitals & Largest Contentful Paint' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Core Web Vitals measure real-user visual stability, responsiveness and loading speed through Largest Contentful Paint, Interaction to Next Paint and Cumulative Layout Shift. Preloading the hero asset, compressing HTML with Brotli compression and deferring render blocking scripts reduce server response latency and improve CrUX pass rates measured by Google.',
+      },
+      { type: 'heading', level: 2, text: 'Structured Data & Entity Graphs' },
+      {
+        type: 'para',
+        level: 0,
+        text: 'Publishing valid JSON-LD schema grounded in Schema.org vocabularies links your content explicitly to verifiable Knowledge Graph entities, authors and FAQs. Validate structured data templates in CI builds so malformed JSON syntax never silently disables rich result eligibility.',
+      },
+    ],
+  },
 };
+
+export function getTestOnPageCompetitors(): Array<{ source: OnPageScrapeSource; label: string }> {
+  return [
+    {
+      label: 'Competitor A — Enterprise SEO Blueprint',
+      source: {
+        kind: 'test',
+        label: 'https://competitor-alpha.example/enterprise-technical-seo',
+        url: 'https://competitor-alpha.example/enterprise-technical-seo',
+        title: 'Enterprise Technical SEO: Log File Analysis, Edge SEO & Hreflang',
+        via: 'Offline Competitor Fixture',
+        page: {
+          url: 'https://competitor-alpha.example/enterprise-technical-seo',
+          headAvailable: true,
+          title: { text: 'Enterprise Technical SEO: Log File Analysis, Edge SEO & Hreflang', count: 1 },
+          metaDescription: { text: 'Learn how log file analysis, faceted navigation controls, and Edge SEO workers improve crawlability.', count: 1 },
+          robots: { content: 'index, follow', noindex: false, nofollow: false },
+          canonical: { count: 1, href: 'https://competitor-alpha.example/enterprise-technical-seo' },
+          lang: 'en',
+          viewport: true,
+          og: { title: 'Enterprise Technical SEO Blueprint', description: 'Log file analysis and faceted navigation governance.', image: 'https://competitor-alpha.example/og.png' },
+          twitterCard: 'summary',
+          hreflangCount: 0,
+          schema: { types: ['Article'], invalid: 0 },
+          images: { total: 4, missingAlt: 0, emptyAlt: 0, missingExamples: [], alts: ['Log file analysis chart'] },
+          h1: ['Enterprise Technical SEO Blueprint'],
+          ctaTexts: ['Request Technical Audit'],
+          hasPasswordField: false,
+          pageWords: 540,
+          links: { total: 14, internal: 10, external: 4, nofollow: 0, empty: 0, generic: [] },
+        },
+        blocks: [
+          { type: 'heading', level: 1, text: 'Enterprise Technical SEO Blueprint' },
+          {
+            type: 'para',
+            level: 0,
+            text: 'Technical SEO architecture starts with log file analysis to inspect how Googlebot and Bingbot traverse paginated archives. Without server log file analysis, faceted navigation combinations silently drain crawl budget when Bingbot crawls millions of parameterized URLs.',
+          },
+          {
+            type: 'para',
+            level: 0,
+            text: 'International sites rely on accurate hreflang implementation and Edge SEO routing rules so regional visitors land on localised canonical pages. In Zurich and Berlin, John Mueller noted that conflicting hreflang annotations are a top cause of international indexing errors, and John Mueller also recommended regular sitemap audits.',
+          },
+          {
+            type: 'para',
+            level: 0,
+            text: 'Dynamic rendering and SSR prerendering prevent JavaScript hydration delays from hiding critical internal links. Pairing faceted navigation rules with Edge SEO headers maintains predictable indexation across large product catalogues.',
+          },
+        ],
+      },
+    },
+    {
+      label: 'Competitor B — Crawlability Checklist',
+      source: {
+        kind: 'test',
+        label: 'https://competitor-beta.example/crawlability-checklist',
+        url: 'https://competitor-beta.example/crawlability-checklist',
+        title: 'Modern Crawlability Checklist: Faceted Navigation & Prerendering',
+        via: 'Offline Competitor Fixture',
+        page: {
+          url: 'https://competitor-beta.example/crawlability-checklist',
+          headAvailable: true,
+          title: { text: 'Modern Crawlability Checklist: Faceted Navigation & Prerendering', count: 1 },
+          metaDescription: { text: 'Audit faceted navigation, hreflang implementation, log file analysis, and SSR prerendering.', count: 1 },
+          robots: { content: 'index, follow', noindex: false, nofollow: false },
+          canonical: { count: 1, href: 'https://competitor-beta.example/crawlability-checklist' },
+          lang: 'en',
+          viewport: true,
+          og: { title: 'Modern Crawlability Checklist', description: 'Checklist for large sites.', image: '' },
+          twitterCard: '',
+          hreflangCount: 0,
+          schema: { types: ['HowTo'], invalid: 0 },
+          images: { total: 2, missingAlt: 0, emptyAlt: 0, missingExamples: [], alts: ['Prerendering architecture'] },
+          h1: ['Modern Crawlability Checklist'],
+          ctaTexts: [],
+          hasPasswordField: false,
+          pageWords: 420,
+          links: { total: 10, internal: 8, external: 2, nofollow: 0, empty: 0, generic: [] },
+        },
+        blocks: [
+          { type: 'heading', level: 1, text: 'Modern Crawlability Checklist' },
+          {
+            type: 'para',
+            level: 0,
+            text: 'Every crawlability review should include log file analysis alongside faceted navigation audits. Both Googlebot and Bingbot prioritise static HTML routes delivered through reliable SSR prerendering, especially when Bingbot evaluates deep category hubs.',
+          },
+          {
+            type: 'para',
+            level: 0,
+            text: 'Multilingual teams should verify hreflang implementation in XML sitemaps as well as HTML link headers. According to John Mueller, keeping faceted navigation parameters blocked cleanly in robots.txt preserves crawl efficiency alongside clean Core Web Vitals, a point John Mueller emphasised in recent search office hours.',
+          },
+        ],
+      },
+    },
+  ];
+}
 
 /**
  * Returns a fresh deep clone of TEST_ANALYSIS_DATA so UI mutations (e.g.

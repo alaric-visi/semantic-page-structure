@@ -25,6 +25,7 @@ import { createTableView } from './studio/table-view';
 import { createDetailView } from './studio/detail-view';
 import { createGraphView } from './studio/graph-view';
 import { createOverviewView } from './studio/overview-view';
+import { createOnPageView } from './studio/onpage-view';
 import { createKeysView } from './studio/keys-view';
 import { SAMPLE_HTML, SAMPLE_URL } from './studio/sample-page';
 import { isHttpUrl } from './lib/url';
@@ -501,8 +502,10 @@ function initStudio(): void {
 
     studio.resetCruxForPage(d.url, testCrux ?? null);
     studio.resetLighthouseForPage(d.url, testLighthouse ?? null);
+    studio.resetOnPageForPage(d);
 
     studio.renderSummary();
+    studio.renderOnPage();
     studio.renderGraph();
     studio.renderDetail(null);
     studio.renderTable();
@@ -555,6 +558,7 @@ function initStudio(): void {
   // Created in the same order as when this was one file, so event listeners
   // and start-up work run in the same order. Each view lives in src/studio/.
   attachHooks(studio, createOverviewView(studio));
+  attachHooks(studio, createOnPageView(studio));
   attachHooks(studio, createGraphView(studio));
   attachHooks(studio, createDetailView(studio));
   attachHooks(studio, createTableView(studio));

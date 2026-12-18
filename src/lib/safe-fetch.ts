@@ -3,6 +3,9 @@ import type { LookupAddress, LookupOptions } from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
+import type { Readable } from 'node:stream';
+import zlib from 'node:zlib';
+import type { OnPageHttpTelemetry, OnPageRedirectHop } from './types';
 import { UA } from './vocab';
 
 export class FetchError extends Error {
@@ -165,22 +168,77 @@ export async function validateSafeUrl(
   return parsed;
 }
 
-function decodeHtmlBytes(bytes: Uint8Array, contentType: string): string {
+const PASSED_HTTP_HEADERS = [
+  'content-type',
+  'content-encoding',
+  'content-language',
+  'content-length',
+  'cache-control',
+  'last-modified',
+  'etag',
+  'x-robots-tag',
+  'link',
+  'strict-transport-security',
+  'server',
+  'vary',
+  'age',
+] as const;
+
+function pickHttpHeaders(headers: Headers): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of PASSED_HTTP_HEADERS) {
+    const val = headers.get(key);
+    if (val !== null) {
+      out[key] = val;
+    }
+  }
+  return out;
+}
+
+function decodeHtmlBytes(
+  bytes: Uint8Array,
+  contentType: string
+): { text: string; charset: string } {
   let charset = /charset\s*=\s*["']?([\w.:-]+)/i.exec(contentType)?.[1];
+  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    charset = 'utf-8';
+  } else if (bytes[0] === 0xff && bytes[1] === 0xfe) {
+    charset = 'utf-16le';
+  } else if (bytes[0] === 0xfe && bytes[1] === 0xff) {
+    charset = 'utf-16be';
+  }
   if (!charset) {
-    const headAscii = new TextDecoder('latin1').decode(bytes.subarray(0, 2048));
+    const headAscii = new TextDecoder('latin1').decode(bytes.subarray(0, 4096));
     charset =
       /<meta[^>]+charset\s*=\s*["']?([\w.:-]+)/i.exec(headAscii)?.[1] ??
       /<meta[^>]+content\s*=\s*["'][^"']*charset=([\w.:-]+)/i.exec(
         headAscii
       )?.[1];
   }
-  const encoding = (charset || 'utf-8').toLowerCase();
+  let encoding = (charset || 'utf-8').toLowerCase();
   try {
-    return new TextDecoder(encoding).decode(bytes);
+    return { text: new TextDecoder(encoding).decode(bytes), charset: encoding };
   } catch {
-    return new TextDecoder('utf-8').decode(bytes);
+    encoding = 'utf-8';
+    return { text: new TextDecoder('utf-8').decode(bytes), charset: encoding };
   }
+}
+
+/** Detect common WAF / anti-bot interstitial pages returned with HTTP 200. */
+export function looksBlockedHtml(html: string): boolean {
+  const head = String(html).slice(0, 8000).toLowerCase();
+  const titleMatch = head.match(/<title[^>]*>([\s\S]*?)<\/title>/);
+  const title = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : '';
+  if (
+    /^(just a moment|attention required|access denied|are you a robot|security check|one more step|please verify|request blocked|403 forbidden|captcha|ddos-guard|checking your browser|verifying you are human)/.test(
+      title
+    )
+  ) {
+    return true;
+  }
+  return /cf-browser-verification|_cf_chl_opt|id="px-captcha"|ddos-guard/.test(
+    String(html).slice(0, 40000).toLowerCase()
+  );
 }
 
 type LookupCallback = (
@@ -250,11 +308,14 @@ interface PinnedResponse {
   statusText: string;
   headers: Headers;
   body: Uint8Array<ArrayBuffer>;
+  transferBytes: number;
+  ttfbMs: number;
 }
 
 /**
  * Single HTTP(S) request (no redirects followed) whose socket can only
- * connect to public IPs, with an overall timeout and a response size cap.
+ * connect to public IPs, with an overall timeout, streaming gzip/br/deflate
+ * decompression, and both transfer and decompressed response size caps.
  */
 export function pinnedRequest(
   url: URL,
@@ -272,12 +333,17 @@ export function pinnedRequest(
   const transport = url.protocol === 'https:' ? https : http;
 
   return new Promise((resolve, reject) => {
+    const started = Date.now();
     let settled = false;
+    let activeStream: Readable | null = null;
     const finish = (err: Error | null, value?: PinnedResponse) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       if (err) {
+        if (activeStream && typeof activeStream.destroy === 'function') {
+          activeStream.destroy();
+        }
         req.destroy();
         reject(err);
       } else {
@@ -293,33 +359,78 @@ export function pinnedRequest(
         lookup: init.lookupFn ?? pinnedLookup,
       },
       (res) => {
+        const ttfbMs = Date.now() - started;
         const headers = new Headers();
         for (let i = 0; i + 1 < res.rawHeaders.length; i += 2) {
           headers.append(res.rawHeaders[i], res.rawHeaders[i + 1]);
         }
         if (Number(headers.get('content-length') ?? '0') > maxBytes) {
-          finish(new FetchError(`Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`, 413));
+          finish(
+            new FetchError(
+              `Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`,
+              413
+            )
+          );
           return;
         }
+
+        let transferBytes = 0;
+        res.on('data', (chunk: Buffer) => {
+          transferBytes += chunk.byteLength;
+          if (transferBytes > maxBytes) {
+            finish(
+              new FetchError(
+                `Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`,
+                413
+              )
+            );
+          }
+        });
+
+        let stream: Readable = res;
+        const encoding = (headers.get('content-encoding') ?? '')
+          .trim()
+          .toLowerCase();
+        if (!REDIRECT_STATUSES.has(res.statusCode ?? 0)) {
+          if (encoding === 'gzip' || encoding === 'x-gzip') {
+            stream = res.pipe(zlib.createGunzip());
+          } else if (encoding === 'br') {
+            stream = res.pipe(zlib.createBrotliDecompress());
+          } else if (encoding === 'deflate') {
+            stream = res.pipe(zlib.createInflate());
+          }
+        }
+        activeStream = stream;
+
         const chunks: Buffer[] = [];
         let total = 0;
-        res.on('data', (chunk: Buffer) => {
+        stream.on('data', (chunk: Buffer) => {
           total += chunk.byteLength;
           if (total > maxBytes) {
-            finish(new FetchError(`Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`, 413));
+            finish(
+              new FetchError(
+                `Response exceeds the ${maxBytes / 1024 / 1024} MB size limit.`,
+                413
+              )
+            );
             return;
           }
           chunks.push(chunk);
         });
-        res.on('end', () =>
+        stream.on('end', () =>
           finish(null, {
             status: res.statusCode ?? 0,
-            statusText: res.statusMessage ?? '',
+            statusText: res.statusMessage ?? (http.STATUS_CODES[res.statusCode ?? 0] || ''),
             headers,
             body: new Uint8Array(Buffer.concat(chunks)),
+            transferBytes,
+            ttfbMs,
           })
         );
-        res.on('error', (err) => finish(err));
+        stream.on('error', (err) => finish(err));
+        if (stream !== res) {
+          res.on('error', (err) => finish(err));
+        }
       }
     );
 
@@ -342,8 +453,15 @@ export function pinnedRequest(
 
 export async function safeFetch(
   rawUrl: string
-): Promise<{ html: string; finalUrl: string; status: number }> {
+): Promise<{
+  html: string;
+  finalUrl: string;
+  status: number;
+  http: OnPageHttpTelemetry;
+}> {
+  const started = Date.now();
   let currentUrl = await validateSafeUrl(rawUrl);
+  const redirects: OnPageRedirectHop[] = [];
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     let res: PinnedResponse;
@@ -352,8 +470,10 @@ export async function safeFetch(
         method: 'GET',
         headers: {
           'User-Agent': UA,
-          Accept: 'text/html,application/xhtml+xml',
+          Accept:
+            'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'Accept-Language': 'en-GB,en;q=0.9',
+          'Accept-Encoding': 'gzip, deflate, br',
         },
       });
     } catch (err) {
@@ -373,6 +493,7 @@ export async function safeFetch(
       if (hop === MAX_REDIRECTS) {
         throw new FetchError(`Too many redirects (>${MAX_REDIRECTS}).`, 400);
       }
+      redirects.push({ url: currentUrl.href, status: res.status });
       currentUrl = await validateSafeUrl(new URL(location, currentUrl).href);
       continue;
     }
@@ -391,10 +512,34 @@ export async function safeFetch(
       );
     }
 
+    const { text, charset } = decodeHtmlBytes(res.body, ctype);
+    if (looksBlockedHtml(text)) {
+      throw new FetchError(
+        'The target site returned a bot-check or CAPTCHA challenge page. Copy outerHTML from DevTools and paste HTML instead.',
+        403
+      );
+    }
+
     return {
-      html: decodeHtmlBytes(res.body, ctype),
+      html: text,
       finalUrl: currentUrl.href,
       status: res.status,
+      http: {
+        status: res.status,
+        statusText: res.statusText,
+        requestedUrl: rawUrl,
+        finalUrl: currentUrl.href,
+        redirects,
+        headers: pickHttpHeaders(res.headers),
+        timing: {
+          ttfbMs: res.ttfbMs,
+          totalMs: Date.now() - started,
+        },
+        bytes: res.body.byteLength,
+        transferBytes: res.transferBytes,
+        charset,
+        truncated: false,
+      },
     };
   }
 

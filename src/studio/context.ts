@@ -7,7 +7,13 @@
  * has been created, so there are no import cycles between views.
  */
 import type * as d3 from 'd3';
-import type { AnalysisResult, KeywordEntry, SectionEntry } from '../lib/types';
+import type {
+  AnalysisResult,
+  KeywordEntry,
+  OnPageScrapeSource,
+  SectionEntry,
+} from '../lib/types';
+import type { OnPageAnalysisResult } from '../lib/onpage-keyword-service';
 import { getCruxConfig, getLighthouseConfig } from '../lib/api-keys';
 import { escHtml } from '../lib/html';
 import {
@@ -97,11 +103,29 @@ export type StudioState = {
   lighthouseSearch: string;
   lighthouseLoading: boolean;
   lighthouseData: LighthouseReportResponse | null;
+  onPageSource: OnPageScrapeSource | null;
+  onPageResult: OnPageAnalysisResult | null;
+  onPageError: string | null;
+  onPageTarget: string;
+  onPageSubTab: 'audit' | 'keywords' | 'placement' | 'compare';
+  onPageTermSet: 'frequency' | 'phrase' | 'related' | 'entities';
+  onPageKwDisplay: 'table' | 'graph';
+  onPageRemoveStopwords: boolean;
+  onPageStemWords: boolean;
+  onPageMinPhraseWords: number;
+  onPageMaxKeywords: number;
+  onPageShowAllRecs: boolean;
+  onPageSelectedTerm: { word: string; key: string; also?: string[] } | null;
+  onPageCompetitors: Array<{ source: OnPageScrapeSource; label: string }>;
+  onPageCompareLoading: boolean;
+  onPageCompareError: string | null;
+  onPageCompareGapTerm: string | null;
 };
 
 export type NavRoute =
   | 'analyze'
   | 'overview'
+  | 'onpage'
   | 'graph'
   | 'data'
   | 'text'
@@ -113,6 +137,7 @@ export type NavRoute =
 export const NAV_TITLES: Record<NavRoute, string> = {
   analyze: 'New Analysis',
   overview: 'Overview',
+  onpage: 'On-Page Analysis',
   graph: 'Knowledge Graph',
   data: 'Keywords & Volume',
   text: 'Text Outline',
@@ -158,6 +183,9 @@ export interface StudioHooks {
   syncLighthouseFormFromStorage(): void;
   // overview-view
   renderSummary(): void;
+  // onpage-view
+  renderOnPage(): void;
+  resetOnPageForPage(result: AnalysisResult): void;
   // shell (main.ts)
   setActiveNav(route: NavRoute): void;
   showErr(message: string): void;
@@ -214,6 +242,23 @@ export function createInitialState(): StudioState {
     lighthouseSearch: '',
     lighthouseLoading: false,
     lighthouseData: null,
+    onPageSource: null,
+    onPageResult: null,
+    onPageError: null,
+    onPageTarget: '',
+    onPageSubTab: 'audit',
+    onPageTermSet: 'frequency',
+    onPageKwDisplay: 'table',
+    onPageRemoveStopwords: true,
+    onPageStemWords: false,
+    onPageMinPhraseWords: 1,
+    onPageMaxKeywords: 40,
+    onPageShowAllRecs: false,
+    onPageSelectedTerm: null,
+    onPageCompetitors: [],
+    onPageCompareLoading: false,
+    onPageCompareError: null,
+    onPageCompareGapTerm: null,
   };
 }
 

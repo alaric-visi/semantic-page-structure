@@ -70,6 +70,11 @@ export async function handleAnalyzeRequest(request: Request): Promise<Response> 
     const data = analyzeHtml(fetched.html, fetched.finalUrl);
     data.requested_url = url;
     data.http_status = fetched.status;
+    if (data.onpage_source) {
+      data.onpage_source.kind = 'url';
+      data.onpage_source.label = fetched.finalUrl;
+      data.onpage_source.http = fetched.http;
+    }
     return jsonResponse(data, 200);
   } catch (err) {
     if (err instanceof FetchError) {

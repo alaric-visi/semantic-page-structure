@@ -104,6 +104,85 @@ export interface PageIssue {
   message: string;
 }
 
+export interface OnPageBlock {
+  type: 'heading' | 'para' | 'list' | 'cell';
+  level: number;
+  text: string;
+}
+
+export interface OnPageLinkSummary {
+  total: number;
+  internal: number;
+  external: number;
+  nofollow: number;
+  empty: number;
+  generic: string[];
+}
+
+export interface OnPageSchemaInfo {
+  types: string[];
+  invalid: number;
+}
+
+export interface OnPageImageSummary {
+  total: number;
+  missingAlt: number;
+  emptyAlt: number;
+  missingExamples: string[];
+  alts: string[];
+}
+
+export interface OnPageExtractedPage {
+  url: string | null;
+  headAvailable: boolean;
+  title: { text: string; count: number };
+  metaDescription: { text: string; count: number };
+  robots: { content: string; noindex: boolean; nofollow: boolean };
+  canonical: { count: number; href: string };
+  lang: string;
+  viewport: boolean;
+  og: { title: string; description: string; image: string };
+  twitterCard: string;
+  hreflangCount: number;
+  schema: OnPageSchemaInfo;
+  images: OnPageImageSummary;
+  h1: string[];
+  ctaTexts: string[];
+  hasPasswordField: boolean;
+  pageWords: number;
+  links: OnPageLinkSummary | null;
+}
+
+export interface OnPageRedirectHop {
+  url: string;
+  status: number;
+}
+
+export interface OnPageHttpTelemetry {
+  status: number;
+  statusText: string;
+  requestedUrl?: string | null;
+  finalUrl: string;
+  redirects: OnPageRedirectHop[];
+  headers: Record<string, string>;
+  timing: { ttfbMs?: number; totalMs?: number };
+  bytes: number;
+  transferBytes: number;
+  charset?: string;
+  truncated: boolean;
+}
+
+export interface OnPageScrapeSource {
+  kind: 'url' | 'html' | 'text' | 'test';
+  label: string;
+  url: string | null;
+  title: string;
+  via?: string | null;
+  blocks: OnPageBlock[];
+  page: OnPageExtractedPage | null;
+  http?: OnPageHttpTelemetry | null;
+}
+
 export interface AnalysisResult {
   url: string;
   requested_url: string;
@@ -116,5 +195,6 @@ export interface AnalysisResult {
   clusters: ClusterEntry[];
   cooccurrence: CooccurrenceEdge[];
   issues: PageIssue[];
+  onpage_source?: OnPageScrapeSource;
 }
 

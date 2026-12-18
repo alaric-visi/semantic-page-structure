@@ -1,4 +1,4 @@
-import { parse, type DefaultTreeAdapterMap } from 'parse5';
+import { parse } from 'parse5';
 import type {
   AlignmentLabel,
   AnalysisResult,
@@ -8,11 +8,32 @@ import type {
   IssueSeverity,
   KeywordEntry,
   KeywordTier,
+  OnPageExtractedPage,
+  OnPageScrapeSource,
   PageIssue,
   PageMeta,
   SectionEntry,
   SupportingKeywordRef,
 } from './types';
+import {
+  type PElement,
+  type PNode,
+  collectContentBlocks,
+  collectRootLinks,
+  collectUntouchedPageData,
+  decomposeNode,
+  findAllElements,
+  findElement,
+  getAttr,
+  getText,
+  hasAttr,
+  isComment,
+  isElement,
+  isHardenedFurniture,
+  isParent,
+  isText,
+  pickHardenedContentRoot,
+} from './onpage-extract';
 import {
   BLOCKISH,
   BOILERPLATE_RE,
@@ -31,128 +52,6 @@ import {
   UTILITY_HEADING_RE,
   ZONE_WEIGHTS,
 } from './vocab';
-
-type PNode = DefaultTreeAdapterMap['node'];
-type PElement = DefaultTreeAdapterMap['element'];
-type PParent = DefaultTreeAdapterMap['parentNode'];
-type PText = DefaultTreeAdapterMap['textNode'];
-
-function isElement(n: PNode): n is PElement {
-  return 'tagName' in n && typeof (n as PElement).tagName === 'string';
-}
-
-function isText(n: PNode): n is PText {
-  return n.nodeName === '#text';
-}
-
-function isComment(n: PNode): boolean {
-  return n.nodeName === '#comment';
-}
-
-function isParent(n: PNode): n is PParent {
-  return 'childNodes' in n && Array.isArray((n as PParent).childNodes);
-}
-
-function getAttr(el: PElement, name: string): string | undefined {
-  const lower = name.toLowerCase();
-  const found = el.attrs?.find((a) => a.name.toLowerCase() === lower);
-  return found ? found.value : undefined;
-}
-
-function hasAttr(el: PElement, name: string): boolean {
-  const lower = name.toLowerCase();
-  return Boolean(el.attrs?.some((a) => a.name.toLowerCase() === lower));
-}
-
-const NON_VISIBLE_STRING_PARENTS = new Set(['script', 'style', 'template']);
-
-function collectStrings(node: PNode, strip: boolean, out: string[]): void {
-  if (isComment(node)) return;
-  if (isText(node)) {
-    const val = strip ? node.value.trim() : node.value;
-    if (strip ? val.length > 0 : true) {
-      out.push(val);
-    }
-    return;
-  }
-  if (isElement(node) && NON_VISIBLE_STRING_PARENTS.has(node.tagName)) {
-    return;
-  }
-  if (isParent(node)) {
-    for (const child of node.childNodes) {
-      collectStrings(child, strip, out);
-    }
-  }
-}
-
-function getText(node: PNode, sep = '', strip = false): string {
-  const parts: string[] = [];
-  collectStrings(node, strip, parts);
-  return parts.join(sep);
-}
-
-function findAllElements(
-  root: PNode,
-  predicate?: (el: PElement) => boolean,
-  includeRoot = false
-): PElement[] {
-  const out: PElement[] = [];
-  function visit(n: PNode, isTop: boolean) {
-    if (isElement(n)) {
-      if (!isTop || includeRoot) {
-        if (!predicate || predicate(n)) {
-          out.push(n);
-        }
-      }
-    }
-    if (isParent(n)) {
-      for (const c of n.childNodes) {
-        visit(c, false);
-      }
-    }
-  }
-  visit(root, true);
-  return out;
-}
-
-function findElement(
-  root: PNode,
-  predicate: (el: PElement) => boolean
-): PElement | null {
-  function visit(n: PNode, isTop: boolean): PElement | null {
-    if (isElement(n) && !isTop && predicate(n)) {
-      return n;
-    }
-    if (isParent(n)) {
-      for (const c of n.childNodes) {
-        const hit = visit(c, false);
-        if (hit) return hit;
-      }
-    }
-    return null;
-  }
-  return visit(root, true);
-}
-
-function decomposeNode(node: PNode, decomposed: WeakSet<PNode>): void {
-  const parent = (node as PElement).parentNode;
-  if (parent && Array.isArray(parent.childNodes)) {
-    const idx = parent.childNodes.indexOf(node as never);
-    if (idx !== -1) {
-      parent.childNodes.splice(idx, 1);
-    }
-  }
-  function mark(n: PNode) {
-    decomposed.add(n);
-    if (isParent(n)) {
-      for (const c of n.childNodes) {
-        mark(c);
-      }
-      n.childNodes = [];
-    }
-  }
-  mark(node);
-}
 
 /**
  * Python-compatible round (round half to even) to avoid 0.05 boundary drift.
@@ -285,29 +184,7 @@ export function* candidates(tokens: string[]): Generator<CandidateGram> {
 }
 
 export function pickContentRoot(doc: PNode): PNode {
-  const body = findElement(doc, (el) => el.tagName === 'body') ?? doc;
-  const main =
-    findElement(body, (el) => el.tagName === 'main') ??
-    findElement(body, (el) => getAttr(el, 'role') === 'main');
-  if (main && getText(main, ' ', true).length > 200) {
-    return main;
-  }
-  const articles = findAllElements(body, (el) => el.tagName === 'article');
-  if (articles.length > 0) {
-    let biggest = articles[0];
-    let biggestLen = getText(biggest, ' ', true).length;
-    for (let i = 1; i < articles.length; i++) {
-      const len = getText(articles[i], ' ', true).length;
-      if (len > biggestLen) {
-        biggest = articles[i];
-        biggestLen = len;
-      }
-    }
-    if (biggestLen > 400) {
-      return biggest;
-    }
-  }
-  return body;
+  return pickHardenedContentRoot(doc);
 }
 
 const ROLE_DROP_SET = new Set([
@@ -369,9 +246,9 @@ export function stripChrome(root: PNode): void {
     const classAttr = getAttr(t, 'class') || '';
     const classList = classAttr ? classAttr.trim().split(/\s+/).filter(Boolean) : [];
     const ident = [idVal, ...classList].join(' ');
+    const looksFurniture = (ident && BOILERPLATE_RE.test(ident)) || isHardenedFurniture(t);
     if (
-      ident &&
-      BOILERPLATE_RE.test(ident) &&
+      looksFurniture &&
       !findElement(t, (el) => el.tagName === 'h1') &&
       t.tagName !== 'body' &&
       t.tagName !== 'main' &&
@@ -422,6 +299,7 @@ function mostCommonOne(map: Map<string, number>): string {
 }
 
 export class Analyzer {
+  private rawHtml: string;
   private url: string;
   private doc: PNode;
   private kw = new Map<string, KwStat>();
@@ -429,9 +307,11 @@ export class Analyzer {
   private sentences: Array<[number | null, Set<string>]> = [];
   private body_tokens = 0;
   private meta!: PageMeta;
+  private onpageSource?: OnPageScrapeSource;
   private _stack: InternalSection[] = [];
 
   constructor(html: string, url = '') {
+    this.rawHtml = html;
     this.url = url;
     this.doc = parse(html);
   }
@@ -677,8 +557,25 @@ export class Analyzer {
       cleanWs(getText(h, ' ', true))
     );
 
+    const onpagePage: OnPageExtractedPage = collectUntouchedPageData(
+      doc,
+      this.rawHtml,
+      this.url || null
+    );
+
     const root = pickContentRoot(doc);
     stripChrome(root);
+    onpagePage.links = collectRootLinks(root, this.url || null);
+    const onpageBlocks = collectContentBlocks(root);
+    this.onpageSource = {
+      kind: this.url ? 'url' : 'html',
+      label: this.url || 'Pasted HTML',
+      url: this.url || null,
+      title: onpagePage.title.text || onpagePage.h1[0] || '',
+      blocks: onpageBlocks,
+      page: onpagePage,
+      http: null,
+    };
     const imgs = findAllElements(root, (el) => el.tagName === 'img');
     const missingAlt = imgs.filter(
       (i) => !(getAttr(i, 'alt') ?? '').trim()
@@ -1288,6 +1185,7 @@ export class Analyzer {
       cooccurrence: edges,
       issues,
       requested_url: this.url,
+      onpage_source: this.onpageSource,
     };
   }
 

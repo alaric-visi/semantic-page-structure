@@ -107,6 +107,12 @@
               </svg>
               <span>Overview</span>
             </button>
+            <button type="button" class="nav-item" data-nav="onpage" data-tab="onpage">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+              </svg>
+              <span>On-Page Analysis</span>
+            </button>
             <button type="button" class="nav-item" data-nav="graph" data-tab="graph">
               <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <circle cx="12" cy="12" r="2.5"/>
@@ -311,6 +317,13 @@
               </div>
               <!-- Legacy wrapper reference preserved for compatibility -->
               <div id="summaryWrap" hidden><div id="summary"></div></div>
+            </section>
+
+            <!-- VIEW 1B: ON-PAGE KEYWORD ANALYSIS -->
+            <section class="view-panel" id="p-onpage">
+              <div id="onpage-content" class="onpage-wrap">
+                <!-- Populated dynamically by renderOnPage() -->
+              </div>
             </section>
 
             <!-- VIEW 2: KNOWLEDGE GRAPH -->
