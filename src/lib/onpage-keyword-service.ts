@@ -61,7 +61,10 @@ export const INTENT_PATTERNS: Record<string, string[]> = {
   ],
 };
 
-export const GRAPH_NODE_LIMIT = 26;
+export const GRAPH_NODE_LIMIT = 30;
+export const GRAPH_NODES = { default: 30, min: 10, max: 60 } as const;
+export const MAX_SECONDARY = 4;
+export const MAX_LONG_SENTENCES = 5;
 export const LONG_SENTENCE_WORDS = 25;
 export const READING_WPM = 238;
 export const SPREAD_BINS = 40;
@@ -170,13 +173,51 @@ export interface OnPageTargetAnalysis {
   checks: OnPageCheck[];
 }
 
+export type PlacementKind = 'target' | 'secondary' | 'keyword';
+
 export interface OnPagePlacementMatrix {
   columns: ReadonlyArray<{ id: PlacementColumnId; label: string }>;
   rows: Array<{
     term: string;
+    kind: PlacementKind;
     isTarget: boolean;
     cells: Record<PlacementColumnId, PlacementStatus>;
   }>;
+}
+
+export interface OnPageKeywordUse {
+  term: string;
+  uses: number;
+  exact: number;
+  variant: number;
+  density: number;
+  placements: Record<PlacementColumnId, PlacementStatus>;
+}
+
+export interface OnPageLongSentence {
+  text: string;
+  words: number;
+}
+
+export type OnPageTermSet = 'frequency' | 'phrase' | 'related' | 'entities';
+
+export interface OnPageGraphEdge {
+  a: number;
+  b: number;
+  shared: number;
+  strength: number;
+}
+
+export interface OnPageGraphTopic {
+  name: string;
+  members: number[];
+}
+
+export interface OnPageTermGraph {
+  nodes: number;
+  edges: OnPageGraphEdge[];
+  clusters: number[];
+  topics: OnPageGraphTopic[];
 }
 
 export interface OnPageAnalysisOptions {
@@ -185,7 +226,9 @@ export interface OnPageAnalysisOptions {
   maxKeywords?: number;
   minWordLength?: number;
   minPhraseWords?: number;
+  graphNodes?: number;
   target?: string;
+  secondary?: string | string[];
 }
 
 export interface OnPageStats {
@@ -238,12 +281,23 @@ export interface OnPageSerpPreview {
   headAvailable: boolean;
 }
 
+export interface NormalisedOnPageOptions {
+  removeStopwords: boolean;
+  stemWords: boolean;
+  maxKeywords: number;
+  minWordLength: number;
+  minPhraseWords: number;
+  graphNodes: number;
+  target: string;
+  secondary: string[];
+}
+
 export interface OnPageAnalysisResult {
   url: string;
   title: string;
   via: string | null;
   timestamp: string;
-  options: Required<OnPageAnalysisOptions>;
+  options: NormalisedOnPageOptions;
   stats: OnPageStats;
   score: OnPageScoreResult;
   pageIntent: PageIntentResult;
@@ -258,23 +312,15 @@ export interface OnPageAnalysisResult {
   } | null;
   placement: OnPagePlacementMatrix | null;
   target: OnPageTargetAnalysis | null;
+  secondary: OnPageKeywordUse[];
+  longSentences: OnPageLongSentence[];
   highFrequencyKeywords: OnPageTerm[];
   keyPhrases: OnPageTerm[];
   relatedTerms: OnPageTerm[];
   entities: OnPageEntity[];
   http: OnPageHttpTelemetry | null;
-  relations: {
-    frequency: Array<[number, number, number]>;
-    phrase: Array<[number, number, number]>;
-    related: Array<[number, number, number]>;
-    entities: Array<[number, number, number]>;
-  };
-  clusters: {
-    frequency: number[];
-    phrase: number[];
-    related: number[];
-    entities: number[];
-  };
+  graphs: Record<OnPageTermSet, OnPageTermGraph>;
+  clusters: Record<OnPageTermSet, number[]>;
 }
 
 export interface ConcordanceResult {
@@ -1336,11 +1382,11 @@ function termMatcher(term: string): TermMatcher | null {
   };
 }
 
-const seqAt = (arr: string[], i: number, seq: string[]): boolean => {
+const seqAt = (arr: readonly string[], i: number, seq: readonly string[]): boolean => {
   for (let k = 0; k < seq.length; k++) if (arr[i + k] !== seq[k]) return false;
   return true;
 };
-const seqIn = (arr: string[], seq: string[]): boolean => {
+const seqIn = (arr: readonly string[], seq: readonly string[]): boolean => {
   for (let i = 0; i + seq.length <= arr.length; i++) if (seqAt(arr, i, seq)) return true;
   return false;
 };
@@ -1453,24 +1499,77 @@ function placesFor(term: string, prepared: PreparedFields): PlacementColumnId[] 
 function buildPlacement(
   fields: PlacementFieldsMap,
   terms: OnPageTerm[],
-  target: string
+  target: string,
+  secondary: readonly string[] = []
 ): OnPagePlacementMatrix {
   const rows: OnPagePlacementMatrix['rows'] = [];
   const seen = new Set<string>();
-  const addRow = (term: string, isTarget: boolean) => {
+  const addRow = (term: string, kind: PlacementKind): boolean => {
     const m = termMatcher(term);
-    if (!m || seen.has(m.exact.join(' '))) return;
+    if (!m || seen.has(m.exact.join(' '))) return false;
     seen.add(m.exact.join(' '));
     const cells = {} as Record<PlacementColumnId, PlacementStatus>;
     for (const c of PLACEMENT_COLUMNS) cells[c.id] = matchField(m, fields[c.id]);
-    rows.push({ term, isTarget, cells });
+    rows.push({ term, kind, isTarget: kind === 'target', cells });
+    return true;
   };
-  if (target) addRow(target, true);
+  if (target) addRow(target, 'target');
+  for (const sec of secondary) addRow(sec, 'secondary');
+  let kwCount = 0;
   for (const t of terms) {
-    if (rows.length >= (target ? 6 : 5)) break;
-    addRow(t.word, false);
+    if (kwCount >= 5) break;
+    if (addRow(t.word, 'keyword')) kwCount += 1;
   }
   return { columns: PLACEMENT_COLUMNS, rows };
+}
+
+function countTermUses(
+  m: TermMatcher,
+  sentences: readonly SentenceRecord[]
+): { exact: number; variant: number; forms: Map<string, number> } {
+  const n = m.exact.length;
+  let exact = 0;
+  let variant = 0;
+  const forms = new Map<string, number>();
+
+  for (const s of sentences) {
+    if (s.toks.length < n) continue;
+    const ws = s.toks.map((t) => t.w);
+    const ss = ws.map(stemWord);
+    for (let i = 0; i + n <= ws.length; i++) {
+      if (!seqAt(ss, i, m.stems)) continue;
+      if (seqAt(ws, i, m.exact)) {
+        exact += 1;
+      } else {
+        variant += 1;
+        const f = ws.slice(i, i + n).join(' ');
+        forms.set(f, (forms.get(f) ?? 0) + 1);
+      }
+    }
+  }
+  return { exact, variant, forms };
+}
+
+function keywordUse(
+  term: string,
+  sentences: readonly SentenceRecord[],
+  totalWords: number,
+  fields: PlacementFieldsMap
+): OnPageKeywordUse | null {
+  const m = termMatcher(term);
+  if (!m) return null;
+  const { exact, variant } = countTermUses(m, sentences);
+  const uses = exact + variant;
+  const placements = {} as Record<PlacementColumnId, PlacementStatus>;
+  for (const c of PLACEMENT_COLUMNS) placements[c.id] = matchField(m, fields[c.id]);
+  return {
+    term,
+    uses,
+    exact,
+    variant,
+    density: (uses / totalWords) * 100,
+    placements,
+  };
 }
 
 const INTENT_EXPECTATION: Record<string, string> = {
@@ -1742,18 +1841,35 @@ function serpPreview(source: OnPageScrapeSource, blocks: OnPageBlock[]): OnPageS
 // ---------------------------------------------------------------------------
 // Term Counting, Log-Likelihood, Spread & Clustering
 // ---------------------------------------------------------------------------
-export function normaliseOnPageOptions(opts: OnPageAnalysisOptions = {}): Required<OnPageAnalysisOptions> {
-  const clamp = (v: unknown, lo: number, hi: number, dflt: number) => {
+function secondaryKeywordsList(input: unknown, target: string): string[] {
+  const items = Array.isArray(input) ? input : String(input ?? '').split(/[,;\n]+/);
+  const seen = new Set([target.toLowerCase()]);
+  const out: string[] = [];
+  for (const item of items) {
+    const term = collapse(item).slice(0, 100);
+    if (!term || seen.has(term.toLowerCase())) continue;
+    seen.add(term.toLowerCase());
+    out.push(term);
+    if (out.length === MAX_SECONDARY) break;
+  }
+  return out;
+}
+
+export function normaliseOnPageOptions(opts: OnPageAnalysisOptions = {}): NormalisedOnPageOptions {
+  const clampInt = (v: unknown, lo: number, hi: number, dflt: number) => {
     const n = Number.parseInt(String(v ?? ''), 10);
     return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
   };
+  const target = collapse(opts.target || '').slice(0, 100);
   return {
     removeStopwords: opts.removeStopwords !== false,
     stemWords: Boolean(opts.stemWords),
-    maxKeywords: clamp(opts.maxKeywords, 5, 100, 20),
-    minWordLength: clamp(opts.minWordLength, 1, 10, 2),
-    minPhraseWords: clamp(opts.minPhraseWords, 1, 3, 1),
-    target: collapse(opts.target || '').slice(0, 100),
+    maxKeywords: clampInt(opts.maxKeywords, 5, 100, 20),
+    minWordLength: clampInt(opts.minWordLength, 1, 10, 2),
+    minPhraseWords: clampInt(opts.minPhraseWords, 1, 3, 1),
+    graphNodes: clampInt(opts.graphNodes, GRAPH_NODES.min, GRAPH_NODES.max, GRAPH_NODES.default),
+    target,
+    secondary: secondaryKeywordsList(opts.secondary, target),
   };
 }
 
@@ -1885,36 +2001,38 @@ function attachSpread(
   }
 }
 
-function pruneEdges(counts: Map<number, number>): Array<[number, number, number]> {
-  const edges = Array.from(counts.entries())
-    .map(([code, w]): [number, number, number] => [Math.floor(code / 100), code % 100, w])
-    .sort((x, y) => y[2] - x[2] || x[0] - y[0] || x[1] - y[1]);
-  const minWeight = edges.some((e) => e[2] >= 2) ? 2 : 1;
-  const degree = new Map<number, number>();
-  const kept: Array<[number, number, number]> = [];
-  for (const e of edges) {
-    if (e[2] < minWeight) continue;
-    const da = degree.get(e[0]) ?? 0;
-    const db = degree.get(e[1]) ?? 0;
-    if (da >= 4 && db >= 4) continue;
-    degree.set(e[0], da + 1);
-    degree.set(e[1], db + 1);
-    kept.push(e);
-  }
-  return kept;
+// ---------------------------------------------------------------------------
+// Ochiai Association & Deterministic Louvain Topic Clustering
+// ---------------------------------------------------------------------------
+const GRAPH_PAIR_BASE = 1000;
+const GRAPH_MIN_SHARED = 2;
+const GRAPH_LINKS_PER_TERM = 3;
+const GRAPH_RESOLUTION = 1;
+const GRAPH_MAX_NAME_LEN = 36;
+
+interface PairCounts {
+  sentences: number[];
+  shared: Map<number, number>;
 }
 
-function buildRelations(
-  lists: Record<'frequency' | 'phrase' | 'related', OnPageTerm[]>,
-  sentences: SentenceRecord[]
-): Record<'frequency' | 'phrase' | 'related', Array<[number, number, number]>> {
-  const names = Object.keys(lists) as Array<'frequency' | 'phrase' | 'related'>;
+function countPairNodes(counts: Map<number, number>, nodes: Iterable<number>): void {
+  const ids = Array.from(nodes).sort((a, b) => a - b);
+  for (let a = 0; a < ids.length; a++) {
+    for (let b = a + 1; b < ids.length; b++) countInto(counts, ids[a] * GRAPH_PAIR_BASE + ids[b]);
+  }
+}
+
+function termPairs(
+  lists: OnPageTerm[][],
+  sentences: readonly SentenceRecord[],
+  limit: number
+): PairCounts[] {
   const lookup = new Map<string, Array<[number, number]>>();
   const lengths = new Set<number>();
   const phraseStarts = new Set<string>();
 
-  names.forEach((name, li) => {
-    lists[name].slice(0, GRAPH_NODE_LIMIT).forEach((term, ni) => {
+  lists.forEach((list, li) => {
+    list.slice(0, limit).forEach((term, ni) => {
       if (!lookup.has(term.key)) lookup.set(term.key, []);
       lookup.get(term.key)!.push([li, ni]);
       const parts = term.key.split(' ');
@@ -1923,9 +2041,13 @@ function buildRelations(
     });
   });
 
-  const counts = names.map(() => new Map<number, number>());
+  const out: PairCounts[] = lists.map((list) => ({
+    sentences: new Array(Math.min(limit, list.length)).fill(0),
+    shared: new Map<number, number>(),
+  }));
+
   for (const s of sentences) {
-    const present = names.map(() => new Set<number>());
+    const present = lists.map(() => new Set<number>());
     const keys = s.keys;
     for (const n of lengths) {
       for (let i = 0; i + n <= keys.length; i++) {
@@ -1940,65 +2062,173 @@ function buildRelations(
       }
     }
     present.forEach((set, li) => {
-      if (set.size < 2) return;
-      const ids = Array.from(set).sort((a, b) => a - b);
-      for (let a = 0; a < ids.length; a++) {
-        for (let b = a + 1; b < ids.length; b++) countInto(counts[li], ids[a] * 100 + ids[b]);
-      }
+      for (const ni of set) out[li].sentences[ni] += 1;
+      if (set.size >= 2) countPairNodes(out[li].shared, set);
     });
   }
-
-  return {
-    frequency: pruneEdges(counts[0]),
-    phrase: pruneEdges(counts[1]),
-    related: pruneEdges(counts[2]),
-  };
+  return out;
 }
 
-function clusterNodes(count: number, edges: Array<[number, number, number]>): number[] {
-  const adj: Array<Array<[number, number]>> = Array.from({ length: count }, () => []);
-  for (const [a, b, w] of edges) {
-    adj[a].push([b, w]);
-    adj[b].push([a, w]);
+function entityPairs(entities: InternalEntity[], limit: number): PairCounts {
+  const sets = entities.slice(0, limit).map((e) => new Set(e.sentences));
+  const shared = new Map<number, number>();
+  for (let a = 0; a < sets.length; a++) {
+    for (let b = a + 1; b < sets.length; b++) {
+      let n = 0;
+      for (const si of sets[b]) if (sets[a].has(si)) n += 1;
+      if (n) shared.set(a * GRAPH_PAIR_BASE + b, n);
+    }
   }
-  const label = Array.from({ length: count }, (_, i) => i);
-  for (let iter = 0; iter < 25; iter++) {
-    let changed = false;
-    for (let i = 0; i < count; i++) {
-      if (!adj[i].length) continue;
-      const score = new Map<number, number>();
-      for (const [j, w] of adj[i]) score.set(label[j], (score.get(label[j]) ?? 0) + w);
-      let best = label[i];
-      let bestWeight = score.get(label[i]) ?? 0;
-      score.forEach((w, l) => {
-        if (w > bestWeight || (w === bestWeight && l < best)) {
-          best = l;
-          bestWeight = w;
+  return { sentences: sets.map((s) => s.size), shared };
+}
+
+function associations({ sentences, shared }: PairCounts): OnPageGraphEdge[] {
+  let repeated = 0;
+  for (const n of shared.values()) if (n >= GRAPH_MIN_SHARED) repeated += 1;
+  const minShared = repeated >= sentences.length ? GRAPH_MIN_SHARED : 1;
+  const edges: OnPageGraphEdge[] = [];
+  for (const [code, n] of shared) {
+    if (n < minShared) continue;
+    const a = Math.floor(code / GRAPH_PAIR_BASE);
+    const b = code % GRAPH_PAIR_BASE;
+    const denom = Math.sqrt(sentences[a] * sentences[b]);
+    const strength = denom ? Math.round((n / denom) * 1000) / 1000 : 0;
+    edges.push({ a, b, shared: n, strength });
+  }
+  return edges.sort((x, y) => y.strength - x.strength || y.shared - x.shared || x.a - y.a || x.b - y.b);
+}
+
+function strongestLinks(edges: readonly OnPageGraphEdge[], size: number): OnPageGraphEdge[] {
+  const kept = new Array<number>(size).fill(0);
+  const keep = new Set<OnPageGraphEdge>();
+  for (const e of edges) {
+    if (kept[e.a] < GRAPH_LINKS_PER_TERM || kept[e.b] < GRAPH_LINKS_PER_TERM) {
+      keep.add(e);
+      kept[e.a] += 1;
+      kept[e.b] += 1;
+    }
+  }
+  return edges.filter((e) => keep.has(e));
+}
+
+export function louvainClusters(
+  size: number,
+  edges: readonly OnPageGraphEdge[],
+  resolution = GRAPH_RESOLUTION
+): number[] {
+  let membership = Array.from({ length: size }, (_, i) => i);
+  let adj: Array<Map<number, number>> = Array.from({ length: size }, () => new Map());
+  let inner: number[] = new Array(size).fill(0);
+  for (const { a, b, strength: w } of edges) {
+    adj[a].set(b, (adj[a].get(b) || 0) + w);
+    adj[b].set(a, (adj[b].get(a) || 0) + w);
+  }
+  const total = edges.reduce((sum, e) => sum + e.strength, 0) * 2;
+  if (!total) return membership;
+
+  for (let level = 0; level < 20; level++) {
+    const n = adj.length;
+    const degree = adj.map((m, i) => 2 * inner[i] + Array.from(m.values()).reduce((s, w) => s + w, 0));
+    const community = Array.from({ length: n }, (_, i) => i);
+    const tot = degree.slice();
+    let movedAtAll = false;
+    for (let pass = 0; pass < 50; pass++) {
+      let moved = false;
+      for (let i = 0; i < n; i++) {
+        const own = community[i];
+        tot[own] -= degree[i];
+        const links = new Map<number, number>();
+        for (const [j, w] of adj[i]) links.set(community[j], (links.get(community[j]) || 0) + w);
+        const gain = (c: number) => (links.get(c) || 0) - (resolution * tot[c] * degree[i]) / total;
+        let best = own;
+        let bestGain = gain(own);
+        for (const c of [...links.keys()].sort((x, y) => x - y)) {
+          const g = gain(c);
+          if (g > bestGain + 1e-12) {
+            best = c;
+            bestGain = g;
+          }
         }
-      });
-      if (best !== label[i]) {
-        label[i] = best;
-        changed = true;
+        tot[best] += degree[i];
+        if (best !== own) {
+          community[i] = best;
+          moved = true;
+          movedAtAll = true;
+        }
+      }
+      if (!moved) break;
+    }
+    if (!movedAtAll) break;
+
+    const renumber = new Map<number, number>();
+    for (const c of community) if (!renumber.has(c)) renumber.set(c, renumber.size);
+    const next: Array<Map<number, number>> = Array.from({ length: renumber.size }, () => new Map());
+    const nextInner: number[] = new Array(renumber.size).fill(0);
+    for (let i = 0; i < n; i++) {
+      const ci = renumber.get(community[i])!;
+      nextInner[ci] += inner[i];
+      for (const [j, w] of adj[i]) {
+        const cj = renumber.get(community[j])!;
+        if (ci === cj) nextInner[ci] += w / 2;
+        else next[ci].set(cj, (next[ci].get(cj) || 0) + w);
       }
     }
-    if (!changed) break;
+    membership = membership.map((m) => renumber.get(community[m])!);
+    adj = next;
+    inner = nextInner;
   }
-  const members = new Map<number, number[]>();
-  label.forEach((l, i) => {
-    if (!adj[i].length) return;
-    if (!members.has(l)) members.set(l, []);
-    members.get(l)!.push(i);
+  return membership;
+}
+
+const graphTermOverlaps = (x: string, y: string) => ` ${x} `.includes(` ${y} `) || ` ${y} `.includes(` ${x} `);
+
+function topicName(words: readonly string[], ranked: number[]): string {
+  const chosen: string[] = [];
+  for (const i of ranked) {
+    if (chosen.some((w) => graphTermOverlaps(w, words[i]))) continue;
+    if (chosen.length === 2 && (ranked.length <= 3 || [...chosen, words[i]].join(' · ').length > GRAPH_MAX_NAME_LEN)) break;
+    chosen.push(words[i]);
+    if (chosen.length === 3) break;
+  }
+  return chosen.join(' · ');
+}
+
+function buildTopics(
+  words: readonly string[],
+  sentences: readonly number[],
+  edges: readonly OnPageGraphEdge[],
+  membership: number[]
+): { clusters: number[]; topics: OnPageGraphTopic[] } {
+  const centrality = new Array<number>(words.length).fill(0);
+  for (const e of edges) {
+    if (membership[e.a] !== membership[e.b]) continue;
+    centrality[e.a] += e.strength;
+    centrality[e.b] += e.strength;
+  }
+  const weight = centrality.map((c, i) => c * Math.sqrt(sentences[i] || 0));
+  const groups = new Map<number, number[]>();
+  membership.forEach((c, i) => {
+    if (!groups.has(c)) groups.set(c, []);
+    groups.get(c)!.push(i);
   });
-  const ordered = Array.from(members.values())
+  const ordered = Array.from(groups.values())
     .filter((m) => m.length > 1)
-    .sort((a, b) => b.length - a.length || a[0] - b[0]);
-  const out = new Array(count).fill(-1);
-  ordered.forEach((m, ci) =>
-    m.forEach((i) => {
-      out[i] = ci;
-    })
-  );
-  return out;
+    .sort((x, y) => y.length - x.length || x[0] - y[0]);
+  const clusters = new Array<number>(words.length).fill(-1);
+  const out = ordered.map((members, ci) => {
+    for (const i of members) clusters[i] = ci;
+    const ranked = members.slice().sort((x, y) => weight[y] - weight[x] || x - y);
+    return { name: topicName(words, ranked), members: ranked };
+  });
+  return { clusters, topics: out };
+}
+
+function buildTermGraph(terms: ReadonlyArray<{ word: string }>, pairs: PairCounts): OnPageTermGraph {
+  const size = pairs.sentences.length;
+  const words = terms.slice(0, size).map((t) => t.word);
+  const all = associations(pairs);
+  const { clusters, topics } = buildTopics(words, pairs.sentences, all, louvainClusters(size, all));
+  return { nodes: size, edges: strongestLinks(all, size), clusters, topics };
 }
 
 // ---------------------------------------------------------------------------
@@ -2233,20 +2463,6 @@ function extractEntities(sentences: SentenceRecord[], totalWords: number): Inter
     .slice(0, 40);
 }
 
-function entityRelations(entities: InternalEntity[]): Array<[number, number, number]> {
-  const nodes = entities.slice(0, GRAPH_NODE_LIMIT);
-  const counts = new Map<number, number>();
-  for (let a = 0; a < nodes.length; a++) {
-    const sa = new Set(nodes[a].sentences);
-    for (let b = a + 1; b < nodes.length; b++) {
-      let shared = 0;
-      for (const si of nodes[b].sentences) if (sa.has(si)) shared += 1;
-      if (shared) counts.set(a * 100 + b, shared);
-    }
-  }
-  return pruneEdges(counts);
-}
-
 // ---------------------------------------------------------------------------
 // Main On-Page Analysis Entrypoint
 // ---------------------------------------------------------------------------
@@ -2280,7 +2496,7 @@ export function analyseOnPage(
     throw new Error(`Not enough readable content to analyse (${charCount} characters found).`);
   }
 
-  const { removeStopwords, stemWords, minWordLength, minPhraseWords, maxKeywords, target } = options;
+  const { removeStopwords, stemWords, minWordLength, minPhraseWords, maxKeywords, graphNodes, target, secondary } = options;
   const keyOf = stemWords ? stemWord : (w: string) => w;
   const displayEdge = (t: Token) => !t.num && !t.stop && t.len >= minWordLength;
   const canonEdge = (t: Token) => !t.num && !t.stop && t.len >= CANONICAL_MIN_WORD_LENGTH;
@@ -2509,6 +2725,10 @@ export function analyseOnPage(
   const targetResult = target
     ? analyseTarget(target, { sentences, totalWords, fields, pageIntent, topWord })
     : null;
+  const secondaryResults = secondary
+    .map((term) => keywordUse(term, sentences, totalWords, fields))
+    .filter((k): k is OnPageKeywordUse => k !== null);
+
   const contentGroup = contentChecks({
     reading,
     words: totalWords,
@@ -2529,22 +2749,27 @@ export function analyseOnPage(
   for (const t of highFrequencyKeywords.concat(keyPhrases)) t.places = placesFor(t.word, prepared);
   attachSpread([highFrequencyKeywords, keyPhrases, relatedTerms], sentences, totalWords);
 
-  const relBase = buildRelations(
-    { frequency: highFrequencyKeywords, phrase: keyPhrases, related: relatedTerms },
-    sentences
+  const [frequencyPairs, phrasePairs, relatedPairs] = termPairs(
+    [highFrequencyKeywords, keyPhrases, relatedTerms],
+    sentences,
+    graphNodes
   );
   const entitiesFull = extractEntities(sentences, totalWords);
-  const relations = {
-    ...relBase,
-    entities: entityRelations(entitiesFull),
+  const graphs: Record<OnPageTermSet, OnPageTermGraph> = {
+    frequency: buildTermGraph(highFrequencyKeywords, frequencyPairs),
+    phrase: buildTermGraph(keyPhrases, phrasePairs),
+    related: buildTermGraph(relatedTerms, relatedPairs),
+    entities: buildTermGraph(entitiesFull, entityPairs(entitiesFull, graphNodes)),
   };
 
-  const clusters = {
-    frequency: clusterNodes(Math.min(highFrequencyKeywords.length, GRAPH_NODE_LIMIT), relations.frequency),
-    phrase: clusterNodes(Math.min(keyPhrases.length, GRAPH_NODE_LIMIT), relations.phrase),
-    related: clusterNodes(Math.min(relatedTerms.length, GRAPH_NODE_LIMIT), relations.related),
-    entities: clusterNodes(Math.min(entitiesFull.length, GRAPH_NODE_LIMIT), relations.entities),
-  };
+  const proseSet = sentences.filter((s) => s.prose && s.toks.length);
+  const readableSentences = proseSet.length ? proseSet : sentences.filter((s) => s.toks.length);
+  const longSentences: OnPageLongSentence[] = readableSentences
+    .map((s, i) => ({ s, i }))
+    .filter(({ s }) => s.toks.length > LONG_SENTENCE_WORDS)
+    .sort((a, b) => b.s.toks.length - a.s.toks.length || a.i - b.i)
+    .slice(0, MAX_LONG_SENTENCES)
+    .map(({ s }) => ({ text: s.text, words: s.toks.length }));
 
   return {
     url: source.label || 'Pasted Text',
@@ -2566,15 +2791,24 @@ export function analyseOnPage(
           pageWords: page.pageWords,
         }
       : null,
-    placement: page || targetResult ? buildPlacement(fields, highFrequencyKeywords, targetResult ? target : '') : null,
+    placement: page || targetResult || secondaryResults.length
+      ? buildPlacement(fields, highFrequencyKeywords, targetResult ? target : '', secondaryResults.map((k) => k.term))
+      : null,
     target: targetResult,
+    secondary: secondaryResults,
+    longSentences,
     highFrequencyKeywords,
     keyPhrases,
     relatedTerms,
     entities: entitiesFull.map(({ sentences: _s, ...e }) => e),
     http,
-    relations,
-    clusters,
+    graphs,
+    clusters: {
+      frequency: graphs.frequency.clusters,
+      phrase: graphs.phrase.clusters,
+      related: graphs.related.clusters,
+      entities: graphs.entities.clusters,
+    },
   };
 }
 
@@ -2606,6 +2840,51 @@ function trimSnippet(text: string, marks: Array<[number, number]>, max = 260) {
   };
 }
 
+function sentenceMarksForPattern(
+  text: string,
+  ws: readonly string[],
+  m: TermMatcher,
+  alternatives: TermMatcher[],
+  stemMatch: boolean
+): Array<[number, number]> | null {
+  const n = m.exact.length;
+  const ss = stemMatch ? ws.map(stemWord) : null;
+  const found = new Set<string>();
+  for (let i = 0; i + n <= ws.length; i++) {
+    if (seqAt(ws, i, m.exact) || (ss && seqAt(ss, i, m.stems))) {
+      found.add(ws.slice(i, i + n).join(' '));
+    }
+  }
+  for (const alt of alternatives) {
+    for (let i = 0; i + alt.exact.length <= ws.length; i++) {
+      if (seqAt(ws, i, alt.exact)) found.add(alt.exact.join(' '));
+    }
+  }
+  if (!found.size) return null;
+  const re = new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${Array.from(found)
+      .map((f) => f.split(' ').map(wordPattern).join('[^\\p{L}\\p{N}]+'))
+      .join('|')})(?![\\p{L}\\p{N}])`,
+    'giu'
+  );
+  const marks: Array<[number, number]> = [];
+  for (const hit of text.matchAll(re)) {
+    if (hit.index !== undefined) marks.push([hit.index, hit.index + hit[0].length]);
+  }
+  return marks;
+}
+
+export function markTerm(
+  text: string,
+  term: string,
+  opts: { stem?: boolean; also?: string[] } = {}
+): Array<[number, number]> {
+  const m = termMatcher(term);
+  if (!m) return [];
+  const alternatives = (opts.also || []).map(termMatcher).filter((x): x is TermMatcher => Boolean(x));
+  return sentenceMarksForPattern(text, wordsOf(text), m, alternatives, Boolean(opts.stem)) ?? [];
+}
+
 export function concordance(
   source: OnPageScrapeSource,
   term: string,
@@ -2623,35 +2902,79 @@ export function concordance(
 
   for (const s of sentencesOf(source)) {
     if (s.toks.length < n) continue;
-    const ws = s.toks.map((t) => t.w);
-    const ss = opts.stem ? ws.map(stemWord) : null;
-    const found = new Set<string>();
-    for (let i = 0; i + n <= ws.length; i++) {
-      if (seqAt(ws, i, m.exact) || (ss && seqAt(ss, i, m.stems))) {
-        found.add(ws.slice(i, i + n).join(' '));
-      }
-    }
-    for (const alt of alternatives) {
-      for (let i = 0; i + alt.exact.length <= ws.length; i++) {
-        if (seqAt(ws, i, alt.exact)) found.add(alt.exact.join(' '));
-      }
-    }
-    if (!found.size) continue;
+    const marks = sentenceMarksForPattern(s.text, s.toks.map((t) => t.w), m, alternatives, Boolean(opts.stem));
+    if (!marks) continue;
     sentenceCount += 1;
-    const re = new RegExp(
-      `(?<![\\p{L}\\p{N}])(?:${Array.from(found)
-        .map((f) => f.split(' ').map(wordPattern).join('[^\\p{L}\\p{N}]+'))
-        .join('|')})(?![\\p{L}\\p{N}])`,
-      'giu'
-    );
-    const marks: Array<[number, number]> = [];
-    for (const hit of s.text.matchAll(re)) {
-      if (hit.index !== undefined) marks.push([hit.index, hit.index + hit[0].length]);
-    }
     total += Math.max(1, marks.length);
     if (items.length < limit) items.push(trimSnippet(s.text, marks));
   }
   return { total, sentences: sentenceCount, items };
+}
+
+const PLACE_MD_LABELS: Record<PlacementColumnId, string> = {
+  title: 'Title',
+  meta: 'Meta',
+  url: 'URL',
+  h1: 'H1',
+  subheadings: 'Subheadings',
+  intro: 'Intro',
+  alt: 'Alt',
+};
+
+const MATCH_MD: Record<PlacementStatus, string> = {
+  exact: 'Exact',
+  variant: 'Variant',
+  partial: 'Words only',
+  none: 'Missing',
+  na: '—',
+};
+
+export function toOnPageMarkdown(
+  r: OnPageAnalysisResult,
+  cmp: OnPageComparisonResult | null = null
+): string {
+  const escCell = (s: unknown) => String(s ?? '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
+  const head = (cols: string[]) => `| ${cols.join(' | ')} |\n|${cols.map(() => '---').join('|')}|\n`;
+  const row = (cols: unknown[]) => `| ${cols.join(' | ')} |\n`;
+  const groupLabels: Record<CheckGroupName, string> = { content: 'Content', onPage: 'On-Page', target: 'Target keyword' };
+
+  const groups = (['content', 'onPage', 'target'] as CheckGroupName[]).flatMap((g) => {
+    const s = r.score.groups[g]?.score;
+    return typeof s === 'number' ? [`${groupLabels[g]} ${s}`] : [];
+  });
+
+  const overview = `# On-Page Keyword Analysis Report\n\n` + [
+    `- **Source:** ${r.url}${r.via ? ` (fetched via ${r.via})` : ''}`,
+    r.title ? `- **Page title:** ${r.title}` : '',
+    `- **Score:** ${r.score.overall}/100 (${groups.join(', ')})`,
+    `- **Intent:** ${r.pageIntent.intent}${r.pageIntent.evidence.length ? ` (${r.pageIntent.evidence.join('; ')})` : ''}`,
+    `- **Words:** ${fmt(r.stats.wordsProcessed)} (${Math.max(1, Math.round(r.stats.readingMinutes))} min read)`,
+    `- **Readability:** ${r.stats.readingLevel} (Flesch ${r.stats.readingScore}, grade ${r.stats.gradeLevel})`,
+  ].filter(Boolean).join('\n') + '\n\n';
+
+  const recs = r.score.recommendations.length
+    ? `## What to fix first\n${r.score.recommendations.map((rec, i) => `${i + 1}. **${groupLabels[rec.group]}:** ${rec.text}`).join('\n')}\n\n`
+    : '';
+
+  const placementSection = r.placement
+    ? `## Keyword placement\n${head(['Term', ...r.placement.columns.map((c) => c.label)])}` +
+      r.placement.rows.map((rw) => row([`${escCell(rw.term)}${rw.kind === 'keyword' ? '' : ` (${rw.kind})`}`, ...r.placement!.columns.map((c) => MATCH_MD[rw.cells[c.id]])])).join('') + '\n'
+    : '';
+
+  const kwSection = `## Top keywords\n${head(['Keyword', 'Count', 'Density', 'Appears in'])}` +
+    r.highFrequencyKeywords.slice(0, 15).map((k) =>
+      row([escCell(k.word), k.freq, `${(k.density ?? 0).toFixed(2)}%`, (k.places || []).map((p) => PLACE_MD_LABELS[p]).join(', ') || '—'])
+    ).join('') + '\n';
+
+  const topics = r.graphs.frequency.topics.length
+    ? `## Topics\n${r.graphs.frequency.topics.map((t, i) => `${i + 1}. **${t.name}**: ${t.members.map((m) => r.highFrequencyKeywords[m]?.word).filter(Boolean).join(', ')}`).join('\n')}\n\n`
+    : '';
+
+  const cmpSection = cmp
+    ? `## Competitor comparison\n${head(['Page', 'Words', 'Score', 'Readability', 'Intent'])}${cmp.pages.map((p) => row([escCell(p.label), p.words, p.score, p.readability, p.intent])).join('')}\n`
+    : '';
+
+  return overview + recs + placementSection + kwSection + topics + cmpSection;
 }
 
 function termProfile(source: OnPageScrapeSource) {

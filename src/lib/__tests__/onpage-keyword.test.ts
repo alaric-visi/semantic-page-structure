@@ -9,8 +9,10 @@ import {
   compareOnPageSources,
   concordance,
   idfOf,
+  markTerm,
   movingTTR,
   porter2,
+  toOnPageMarkdown,
 } from '../onpage-keyword-service';
 import {
   type createPinnedLookup,
@@ -45,6 +47,8 @@ describe('On-Page Keyword NLP & Scoring Engine', () => {
 
     const result = analyseOnPage(data.onpage_source!, {
       target: 'technical seo architecture',
+      secondary: ['heading hierarchy', 'crawl budget', 'core web vitals'],
+      graphNodes: 30,
     });
 
     expect(result.score.overall).toBeGreaterThan(50);
@@ -55,6 +59,14 @@ describe('On-Page Keyword NLP & Scoring Engine', () => {
     expect(result.target?.placements.title).toBe('exact');
     expect(result.target?.placements.h1).toBe('exact');
     expect(result.target?.placements.intro).toBe('exact');
+    expect(result.secondary.length).toBe(3);
+    expect(result.placement?.rows.some((r) => r.kind === 'secondary')).toBe(true);
+    expect(result.longSentences.length).toBeGreaterThan(0);
+    expect(result.graphs.frequency.topics.length).toBeGreaterThan(0);
+    expect(
+      result.graphs.frequency.edges.every((e) => e.strength > 0 && e.strength <= 1)
+    ).toBe(true);
+    expect(markTerm('Crawl budget shapes crawl efficiency.', 'crawl budget').length).toBe(1);
     expect(result.highFrequencyKeywords.length).toBeGreaterThan(5);
     expect(result.keyPhrases.length).toBeGreaterThan(2);
     expect(result.entities.some((e) => e.word.includes('Google'))).toBe(true);
@@ -76,6 +88,10 @@ describe('On-Page Keyword NLP & Scoring Engine', () => {
     expect(cmp!.competitorCount).toBe(2);
     expect(cmp!.gaps.some((g) => g.term.includes('log file analysis') || g.term.includes('faceted navigation'))).toBe(true);
     expect(cmp!.entityGaps.some((e) => e.name.includes('John Mueller') || e.name.includes('Bingbot'))).toBe(true);
+
+    const md = toOnPageMarkdown(result, cmp);
+    expect(md).toContain('# On-Page Keyword Analysis Report');
+    expect(md).toContain('## Competitor comparison');
   });
 });
 

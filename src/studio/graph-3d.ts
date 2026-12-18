@@ -1,5 +1,14 @@
 import * as d3 from 'd3';
 import { type GraphLink, type GraphNode } from './context';
+import {
+  clampPanCamera3d,
+  clampNumber,
+  fitCamera3dToViewport,
+  GRAPH_3D_DEFAULT_INSETS,
+  GRAPH_3D_MIN_READABLE_ZOOM,
+  projectPoint3D,
+  type Point3DInput,
+} from './graph-bounds';
 import { trunc } from './utils';
 import type { Studio } from './context';
 
@@ -350,7 +359,15 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     const R =
       (d3.max(nodes, (n) => Math.sqrt(n.x! ** 2 + n.y! ** 2 + n.z! ** 2)) || 260) + 60;
     const focal = R * 2.8;
-    const baseScale = (Math.min(W, H) * 0.6) / R;
+    const baseScale = (Math.min(W, H) * 0.54) / R;
+    const toBoundsInput = (): Point3DInput[] =>
+      nodes.map((n) => ({
+        id: n.id,
+        x: n.x!,
+        y: n.y!,
+        z: n.z!,
+        padPx: n.type === 'kw' ? 28 : 44,
+      }));
 
     // ---------------------------------------------------------------- Ownership (what travels with a dragged hub)
     const ownedKws = new Map<string, GraphNode[]>();
@@ -528,6 +545,25 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     const layoutBtn = hudCtrl.querySelector<HTMLButtonElement>('#hud3d-layout');
 
     // Camera state, inertia & smooth time-based camera animations
+    const overviewCam = () =>
+      fitCamera3dToViewport({
+        pts: toBoundsInput(),
+        desiredCam: { ...CAM3D_DEFAULT },
+        W,
+        H,
+        baseScale,
+        focal,
+      });
+    const isAtDefaultCam =
+      Math.abs(cam3d.yaw - CAM3D_DEFAULT.yaw) < 1e-4 &&
+      Math.abs(cam3d.pitch - CAM3D_DEFAULT.pitch) < 1e-4 &&
+      Math.abs(cam3d.zoom - CAM3D_DEFAULT.zoom) < 1e-4 &&
+      Math.abs(cam3d.tx) < 1e-4 &&
+      Math.abs(cam3d.ty) < 1e-4 &&
+      Math.abs(cam3d.tz) < 1e-4;
+    if (isAtDefaultCam) {
+      Object.assign(cam3d, overviewCam());
+    }
     const camTarget = { ...cam3d };
     let velYaw = 0;
     let velPitch = 0;
@@ -941,96 +977,154 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     };
 
     // Bring a clicked back/off-angle node smoothly to the front of the 3D view
+    // while keeping the active graph (or, when crowded, the clicked node + its neighbours)
+    // framed cleanly inside the visible viewport.
     const bringToFront = (n: GraphNode) => {
+      const dx = n.x! - cam3d.tx;
+      const dz = n.z! - cam3d.tz;
       const cy = Math.cos(cam3d.yaw);
       const sy = Math.sin(cam3d.yaw);
-      const xView = n.x! * cy - n.z! * sy;
-      const zView = n.x! * sy + n.z! * cy;
+      const xView = dx * cy - dz * sy;
+      const zView = dx * sy + dz * cy;
       const rHoriz = Math.hypot(n.x!, n.z!);
       const frontAngle = Math.abs(Math.atan2(xView, -zView));
+      const padX = GRAPH_3D_DEFAULT_INSETS.left;
+      const padTop = GRAPH_3D_DEFAULT_INSETS.top;
+      const padBot = GRAPH_3D_DEFAULT_INSETS.bottom;
       const inFrame =
         n._px != null &&
         n._py != null &&
-        n._px >= W * 0.12 &&
-        n._px <= W * 0.88 &&
-        n._py >= H * 0.12 &&
-        n._py <= H * 0.78;
+        n._px >= padX &&
+        n._px <= W - GRAPH_3D_DEFAULT_INSETS.right &&
+        n._py >= padTop &&
+        n._py <= H - padBot;
       const alreadyFront = rHoriz < 10 || (zView < 0 && frontAngle <= 0.62);
-      if (alreadyFront && inFrame) return;
+      const preserveClose = cam3d.zoom > 1.45;
+      const nb = getNeighbors(n.id);
 
       const targetYaw = rHoriz > 8 ? -Math.atan2(n.z!, n.x!) - Math.PI / 2 : cam3d.yaw;
       const idealPitch = Math.max(0.18, Math.min(0.56, 0.34 - (n.y! / (R || 300)) * 0.24));
       const targetPitch = cam3d.pitch * 0.3 + idealPitch * 0.7;
-      const targetZoom = cam3d.zoom < 0.9 ? 1.05 : cam3d.zoom;
+      const baseZoom = cam3d.zoom < 0.85 ? 1.0 : cam3d.zoom;
 
-      const baseFocusW =
-        targetZoom <= 1.35 ? 0.22 : Math.min(0.88, 0.22 + (targetZoom - 1.35) * 0.38);
-      const candWeights = [baseFocusW, 0.55, 0.85, 1.0].filter((w, i, arr) => i === 0 || w > arr[i - 1]);
-      let chosen = { tx: n.x! * baseFocusW, ty: n.y! * baseFocusW, tz: n.z! * baseFocusW };
-      const tcy = Math.cos(targetYaw);
-      const tsy = Math.sin(targetYaw);
-      const tcp = Math.cos(targetPitch);
-      const tsp = Math.sin(targetPitch);
-      for (const fw of candWeights) {
-        const probeCam = {
-          yaw: targetYaw,
-          pitch: targetPitch,
-          zoom: targetZoom,
-          tx: n.x! * fw,
-          ty: n.y! * fw,
-          tz: n.z! * fw,
-        };
-        const p = projectPt(n.x!, n.y!, n.z!, tcy, tsy, tcp, tsp, probeCam);
-        chosen = { tx: probeCam.tx, ty: probeCam.ty, tz: probeCam.tz };
-        if (p.px >= W * 0.16 && p.px <= W * 0.84 && p.py >= H * 0.18 && p.py <= H * 0.74) break;
-      }
-      animateTo(
-        { yaw: targetYaw, pitch: targetPitch, zoom: targetZoom, ...chosen },
-        'inOut',
-        undefined,
-        n._px
-      );
+      const fitted = fitCamera3dToViewport({
+        pts: toBoundsInput(),
+        desiredCam: {
+          yaw: alreadyFront ? cam3d.yaw : targetYaw,
+          pitch: alreadyFront ? cam3d.pitch : targetPitch,
+          zoom: baseZoom,
+          tx: cam3d.tx,
+          ty: cam3d.ty,
+          tz: cam3d.tz,
+        },
+        focusNodeId: n.id,
+        neighborIds: nb,
+        preserveCloseZoom: preserveClose,
+        W,
+        H,
+        baseScale,
+        focal,
+      });
+
+      // Check whether anything actually needs to move (e.g. off-angle, clipped node, or overflowing graph)
+      const movedCam =
+        Math.abs(fitted.yaw - cam3d.yaw) > 0.02 ||
+        Math.abs(fitted.pitch - cam3d.pitch) > 0.02 ||
+        Math.abs(fitted.zoom - cam3d.zoom) > 0.03 ||
+        Math.hypot(fitted.tx - cam3d.tx, fitted.ty - cam3d.ty, fitted.tz - cam3d.tz) > 4;
+
+      if (alreadyFront && inFrame && !movedCam) return;
+      animateTo(fitted, 'inOut', undefined, n._px);
     };
 
     const flyTo = (n: GraphNode | null) => {
       if (n) {
         const desiredYaw =
           Math.hypot(n.x!, n.z!) > 8 ? -Math.atan2(n.z!, n.x!) - Math.PI / 2 : cam3d.yaw;
-        animateTo(
-          { tx: n.x!, ty: n.y!, tz: n.z!, zoom: Math.max(cam3d.zoom, 1.85), yaw: desiredYaw },
-          'inOut',
-          undefined,
-          n._px
-        );
+        const nb = getNeighbors(n.id);
+        const fitted = fitCamera3dToViewport({
+          pts: toBoundsInput(),
+          desiredCam: {
+            tx: n.x!,
+            ty: n.y!,
+            tz: n.z!,
+            zoom: Math.max(cam3d.zoom, 1.45),
+            yaw: desiredYaw,
+            pitch: cam3d.pitch,
+          },
+          focusNodeId: n.id,
+          neighborIds: nb,
+          preserveCloseZoom: true,
+          W,
+          H,
+          baseScale,
+          focal,
+        });
+        animateTo(fitted, 'inOut', undefined, n._px);
       } else {
-        animateTo({ ...CAM3D_DEFAULT }, 'inOut');
+        animateTo(overviewCam(), 'inOut');
       }
     };
 
     const shiftCamTargetByCamXY = (ux: number, uy: number) => {
       const w = camToWorld(ux, uy);
-      const maxT = R * 1.8;
-      cam3d.tx = Math.max(-maxT, Math.min(maxT, cam3d.tx + w.x));
-      cam3d.ty = Math.max(-maxT, Math.min(maxT, cam3d.ty + w.y));
-      cam3d.tz = Math.max(-maxT, Math.min(maxT, cam3d.tz + w.z));
+      const maxT = R * 1.4;
+      const nextCam = clampPanCamera3d(
+        toBoundsInput(),
+        {
+          ...cam3d,
+          tx: clampNumber(cam3d.tx + w.x, -maxT, maxT),
+          ty: clampNumber(cam3d.ty + w.y, -maxT, maxT),
+          tz: clampNumber(cam3d.tz + w.z, -maxT, maxT),
+        },
+        W,
+        H,
+        baseScale,
+        focal
+      );
+      cam3d.tx = nextCam.tx;
+      cam3d.ty = nextCam.ty;
+      cam3d.tz = nextCam.tz;
       camTarget.tx = cam3d.tx;
       camTarget.ty = cam3d.ty;
       camTarget.tz = cam3d.tz;
     };
 
-    /** Moves a node (and the anchors of everything it carries) by a screen-space delta. */
+    /** Moves a node (and the anchors of everything it carries) by a screen-space delta, clamped inside the viewport. */
     const dragBy = (n: GraphNode, dxPx: number, dyPx: number) => {
       const s = baseScale * cam3d.zoom * (n._ps || 1);
-      const w = camToWorld(dxPx / s, dyPx / s);
-      n.x! += w.x;
-      n.y! += w.y;
-      n.z! += w.z;
+      const curProj = projectPoint3D(n.x!, n.y!, n.z!, cam3d, W, H, baseScale, focal);
+      const safeX = clampNumber(
+        curProj.px + dxPx,
+        GRAPH_3D_DEFAULT_INSETS.left,
+        W - GRAPH_3D_DEFAULT_INSETS.right
+      );
+      const safeY = clampNumber(
+        curProj.py + dyPx,
+        GRAPH_3D_DEFAULT_INSETS.top,
+        H - GRAPH_3D_DEFAULT_INSETS.bottom
+      );
+      const clampedDx = safeX - curProj.px;
+      const clampedDy = safeY - curProj.py;
+      const w = camToWorld(clampedDx / s, clampedDy / s);
+      const nextX = n.x! + w.x;
+      const nextY = n.y! + w.y;
+      const nextZ = n.z! + w.z;
+      const maxWorld = R * 1.15;
+      const dist = Math.hypot(nextX, nextY, nextZ);
+      const scaleLimit = dist > maxWorld && dist > 1 ? maxWorld / dist : 1;
+      const stepX = nextX * scaleLimit - n.x!;
+      const stepY = nextY * scaleLimit - n.y!;
+      const stepZ = nextZ * scaleLimit - n.z!;
+      n.x! += stepX;
+      n.y! += stepY;
+      n.z! += stepZ;
       const move = (id: string) => {
         const a = anchor.get(id);
         if (a) {
-          a.x += w.x;
-          a.y += w.y;
-          a.z += w.z;
+          a.x += stepX;
+          a.y += stepY;
+          a.z += stepZ;
         }
       };
       move(n.id);
@@ -1228,19 +1322,50 @@ export function createGraph3d(studio: Studio, deps: Graph3dDeps) {
     canvas.style.cursor = idleCursor();
 
     hudCtrl.querySelector('#hud3d-zin')?.addEventListener('click', () => {
-      const next: Partial<typeof CAM3D_DEFAULT> = { zoom: Math.min(6, cam3d.zoom * 1.28) };
-      if (state.selected && Math.abs(cam3d.tx) < 1 && Math.abs(cam3d.ty) < 1 && Math.abs(cam3d.tz) < 1) {
+      const nextZoom = Math.min(6, cam3d.zoom * 1.28);
+      if (state.selected) {
         const sel = byId.get(state.selected);
-        if (sel && sel.id !== rootNode.id) {
-          next.tx = sel.x!;
-          next.ty = sel.y!;
-          next.tz = sel.z!;
+        if (sel) {
+          const fitted = fitCamera3dToViewport({
+            pts: toBoundsInput(),
+            desiredCam: { ...cam3d, zoom: nextZoom },
+            focusNodeId: sel.id,
+            neighborIds: getNeighbors(sel.id),
+            preserveCloseZoom: true,
+            W,
+            H,
+            baseScale,
+            focal,
+          });
+          animateTo(fitted, 'out', 240);
+          return;
         }
       }
-      animateTo(next, 'out', 240);
+      animateTo({ zoom: nextZoom }, 'out', 240);
     });
     hudCtrl.querySelector('#hud3d-zout')?.addEventListener('click', () => {
-      animateTo({ zoom: Math.max(0.35, cam3d.zoom / 1.28) }, 'out', 240);
+      const nextZoom = Math.max(0.45, Math.min(6, cam3d.zoom / 1.28));
+      const clamped = clampPanCamera3d(
+        toBoundsInput(),
+        { ...cam3d, zoom: nextZoom },
+        W,
+        H,
+        baseScale,
+        focal
+      );
+      if (nextZoom <= 1.05 && nextZoom >= GRAPH_3D_MIN_READABLE_ZOOM) {
+        const fitted = fitCamera3dToViewport({
+          pts: toBoundsInput(),
+          desiredCam: clamped,
+          W,
+          H,
+          baseScale,
+          focal,
+        });
+        animateTo(fitted, 'out', 240);
+        return;
+      }
+      animateTo(clamped, 'out', 240);
     });
     hudCtrl.querySelector('#hud3d-reset')?.addEventListener('click', () => {
       jumpSel.value = '__overview__';

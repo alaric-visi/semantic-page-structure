@@ -4,6 +4,7 @@ import { type GraphLink, type GraphNode } from './context';
 import { download, slug, trunc } from './utils';
 import type { Studio } from './context';
 import { createGraph3d } from './graph-3d';
+import { ensureNodeInViewport2D } from './graph-bounds';
 
 export function createGraphView(studio: Studio) {
   const { $, $$, css, state } = studio;
@@ -435,12 +436,15 @@ export function createGraphView(studio: Studio) {
         .attr('transform', `translate(${src.y0},${src.x0})`)
         .on('click', (e: MouseEvent, d: any) => {
           e.stopPropagation();
+          let toggled = false;
           if (d.data.type !== 'kw' && (d.children || d._children)) {
             d.children = d.children ? null : d._children;
             if (!d.children) d._children = d._children || null;
             update(d);
+            toggled = true;
           }
           selectRef(d.data);
+          ensureTreeNodeVisible(d, toggled);
         })
         .on('mouseenter', (e: MouseEvent, d: any) =>
           studio.tip(e, { type: d.data.type, label: d.data.name, ref: d.data.ref })
@@ -524,6 +528,73 @@ export function createGraphView(studio: Studio) {
         d.x0 = d.x;
         d.y0 = d.y;
       });
+    }
+
+    function ensureTreeNodeVisible(d: any, toggled: boolean): void {
+      const svgNode = svg.node();
+      if (!svgNode || !state.zoom) return;
+      const cur = d3.zoomTransform(svgNode);
+      const W = svgNode.clientWidth || 720;
+      const H = svgNode.clientHeight || 520;
+      const visible = root.descendants() as any[];
+
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      for (const n of visible) {
+        const sx = n.y;
+        const sy = n.x;
+        minX = Math.min(minX, sx - 100);
+        maxX = Math.max(maxX, sx + 180);
+        minY = Math.min(minY, sy - 16);
+        maxY = Math.max(maxY, sy + 16);
+      }
+      const bw = Math.max(1, maxX - minX);
+      const bh = Math.max(1, maxY - minY);
+      const fitScale = Math.min((W - 64) / bw, (H - 64) / bh);
+
+      if (toggled && fitScale >= 0.45 && cur.k <= 1.25) {
+        const allInView = visible.every((n) => {
+          const px = n.y * cur.k + cur.x;
+          const py = n.x * cur.k + cur.y;
+          return px >= 36 && px <= W - 36 && py >= 28 && py <= H - 28;
+        });
+        if (!allInView) {
+          const k = Math.min(1.5, Math.max(0.45, fitScale));
+          svg
+            .transition()
+            .duration(320)
+            .call(
+              state.zoom.transform as any,
+              d3.zoomIdentity
+                .translate(W / 2 - k * ((minX + maxX) / 2), H / 2 - k * ((minY + maxY) / 2))
+                .scale(k)
+            );
+          return;
+        }
+      }
+
+      const adj = ensureNodeInViewport2D({
+        nodeX: d.y,
+        nodeY: d.x,
+        nodeR: 10,
+        transform: cur,
+        width: W,
+        height: H,
+        padX: 72,
+        padTop: 32,
+        padBottom: 32,
+      });
+      if (adj.changed) {
+        svg
+          .transition()
+          .duration(280)
+          .call(
+            state.zoom.transform as any,
+            d3.zoomIdentity.translate(adj.x, adj.y).scale(adj.k)
+          );
+      }
     }
 
     root.descendants().forEach((d: any) => {

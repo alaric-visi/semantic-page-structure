@@ -14,24 +14,26 @@ Built for technical SEOs, content architects and search engineers, this applicat
 - [Interface and Usability Tour](#interface-and-usability-tour)
   - [1. Page Analysis Input, Instant Samples and Offline Test Fixtures](#1-page-analysis-input-instant-samples-and-offline-test-fixtures)
   - [2. Executive Overview Dashboard](#2-executive-overview-dashboard)
-  - [3. Interactive 3D Knowledge Graph (Topic Clusters)](#3-interactive-3d-knowledge-graph-topic-clusters)
-  - [4. Heading Hierarchy Mapping](#4-heading-hierarchy-mapping)
-  - [5. Keywords, Microsoft Bing and seodata.dev Volume Table](#5-keywords-microsoft-bing-and-seodatadev-volume-table)
-  - [6. Chrome UX Report (CrUX) Field Performance](#6-chrome-ux-report-crux-field-performance)
-  - [7. Google Lighthouse Audit Report](#7-google-lighthouse-audit-report)
-  - [8. Official Lighthouse Stack Packs and Multi-Build Presets](#8-official-lighthouse-stack-packs-and-multi-build-presets)
-  - [9. Text Outline, Raw JSON and JSON Grid View](#9-text-outline-raw-json-and-json-grid-view)
-  - [10. Written Audit Report (with CrUX and Lighthouse Findings)](#10-written-audit-report-with-crux-and-lighthouse-findings)
-  - [11. Client-Side API Key Integrations](#11-client-side-api-key-integrations)
+  - [3. On-Page Analysis and Interactive Louvain Knowledge Graph](#3-on-page-analysis-and-interactive-louvain-knowledge-graph)
+  - [4. Interactive 3D Knowledge Graph (Topic Clusters)](#4-interactive-3d-knowledge-graph-topic-clusters)
+  - [5. Heading Hierarchy Mapping](#5-heading-hierarchy-mapping)
+  - [6. Keywords, Microsoft Bing and seodata.dev Volume Table](#6-keywords-microsoft-bing-and-seodatadev-volume-table)
+  - [7. Chrome UX Report (CrUX) Field Performance](#7-chrome-ux-report-crux-field-performance)
+  - [8. Google Lighthouse Audit Report](#8-google-lighthouse-audit-report)
+  - [9. Official Lighthouse Stack Packs and Multi-Build Presets](#9-official-lighthouse-stack-packs-and-multi-build-presets)
+  - [10. Text Outline, Raw JSON and JSON Grid View](#10-text-outline-raw-json-and-json-grid-view)
+  - [11. Written Audit Report (with CrUX and Lighthouse Findings)](#11-written-audit-report-with-crux-and-lighthouse-findings)
+  - [12. Client-Side API Key Integrations](#12-client-side-api-key-integrations)
 - [System Architecture](#system-architecture)
   - [1. DOM Sanitisation and Boilerplate Stripping](#1-dom-sanitisation-and-boilerplate-stripping)
   - [2. Heading Hierarchy and Section Tree Reconstruction](#2-heading-hierarchy-and-section-tree-reconstruction)
   - [3. Multi-Zone Relevance Scoring Algorithm](#3-multi-zone-relevance-scoring-algorithm)
   - [4. Topical Entity Clustering and Heading Support Alignment](#4-topical-entity-clustering-and-heading-support-alignment)
-  - [5. Browser-Direct Lighthouse Execution and Local LHR Ingestion](#5-browser-direct-lighthouse-execution-and-local-lhr-ingestion)
-  - [6. Stack Pack Detection Engine and Heuristic Corpus Scanning](#6-stack-pack-detection-engine-and-heuristic-corpus-scanning)
-  - [7. Stateless Proxy Telemetry (Bing, seodata.dev and CrUX)](#7-stateless-proxy-telemetry-bing-seodatadev-and-crux)
-  - [8. Client-Side JSON Grid Engine](#8-client-side-json-grid-engine)
+  - [5. On-Page Content Auditing, Louvain Topic Clustering and Viewport Containment](#5-on-page-content-auditing-louvain-topic-clustering-and-viewport-containment)
+  - [6. Browser-Direct Lighthouse Execution and Local LHR Ingestion](#6-browser-direct-lighthouse-execution-and-local-lhr-ingestion)
+  - [7. Stack Pack Detection Engine and Heuristic Corpus Scanning](#7-stack-pack-detection-engine-and-heuristic-corpus-scanning)
+  - [8. Stateless Proxy Telemetry (Bing, seodata.dev and CrUX)](#8-stateless-proxy-telemetry-bing-seodatadev-and-crux)
+  - [9. Client-Side JSON Grid Engine](#9-client-side-json-grid-engine)
 - [API Reference and Code Examples](#api-reference-and-code-examples)
   - [Analyse Endpoint (`/api/page-structure/analyze`)](#analyse-endpoint-apipage-structureanalyze)
   - [Search Volume Endpoint (`/api/keywords/volume`)](#search-volume-endpoint-apikeywordsvolume)
@@ -85,22 +87,38 @@ Start an audit by entering any live public URL, clicking **Paste HTML instead** 
 
 ![Overview Bento Dashboard](./docs/screenshots/01-overview-dashboard.png)
 
-### 3. Interactive 3D Knowledge Graph (Topic Clusters)
+### 3. On-Page Analysis and Interactive Louvain Knowledge Graph
+
+Situated directly beneath **Overview** in the sidebar, **On-Page Analysis** scores editorial SEO readiness, lexical diversity, keyword placement and term co-occurrence across five focused subtabs:
+- **Weighted Audit Controls and Hero Telemetry**: Evaluates **Target keyword** plus up to `4` secondary targets (`MAX_SECONDARY`) across a `0` to `100` weighted gauge (**Content 40%**, **On-Page 35%** and **Target 25%**), paired with Porter2 stemming, stop-word filtering, n-gram length selection, clean vs raw word counts, Flesch readability grade, moving-average type-token ratio (`MATTR`), reading time (`238` WPM), inferred page intent and a prioritised **What to Fix First** action queue.
+- **Audit, SERP & Outline**: Renders a live desktop SERP snippet truncation simulator alongside passed, warning and failing SEO checks grouped into Content, On-Page and Target checks.
+- **Placement & Secondary**: Maps target, secondary and high-frequency terms across all seven structural placement zones (`Title`, `Meta`, `H1`, `H2–H6`, `URL`, `Lead` and `Body`).
+- **Source Text and Competitor Gap**: Displays extracted prose blocks with boilerplate removed, highlights long sentences exceeding `25` words, opens inline **Sentence Concordance** matches for any clicked term and benchmarks missing topics and entity gaps against competitor URLs or offline fixtures.
+
+![On-Page Analysis Audit and Scoring Panel](./docs/screenshots/12-on-page-analysis-audit.png)
+
+Inside **Keywords & Knowledge Graph**, users switch seamlessly between sortable metric tables (single keywords ranked with `19,846`-word English Zipf TF-IDF, `2`–`3` word phrases, Dunning log-likelihood $G^2$ related co-occurrences and proper-noun entities) and an interactive HTML5 Canvas Knowledge Graph:
+- **Louvain Clusters and Ochiai Links**: Groups co-occurring terms with deterministic modularity clustering (`louvainClusters`) drawn inside rounded `d3.polygonHull` boundaries and curved Ochiai similarity links.
+- **Mouse-Wheel Zoom, Draggable Nodes and Viewport Containment**: Scroll the mouse wheel anywhere over the graph to zoom in and out around the pointer, drag any node smoothly without unrequested jumps or edge clipping, pan across bounded extents, filter by minimum Ochiai link strength or live search query, isolate clusters via legend pills, toggle full screen and export high-DPI PNG images. Clicking any node opens its **Sentence Concordance** panel in place without resetting graph coordinates or zoom.
+
+![On-Page Analysis Louvain Topic Knowledge Graph](./docs/screenshots/13-on-page-knowledge-graph.png)
+
+### 4. Interactive 3D Knowledge Graph (Topic Clusters)
 
 Switch to **Knowledge Graph** to examine entities in a 3D canvas projection or collapsible hierarchical tree:
 - **Fluid Navigation**: Drag nodes to pull clusters apart, drag empty canvas to rotate in 3D space, Shift-drag to pan and scroll to zoom towards the cursor.
-- **Smooth Foreground Focus**: Clicking or selecting a distant node rotates it smoothly to the front and opens its placements, cluster membership and co-occurring terms in the inspector panel.
+- **Smooth Foreground Focus and Viewport Framing**: Clicking or selecting a distant node rotates it smoothly to the front whilst keeping nodes framed inside safe viewport bounds (prioritising the clicked focus node and its connected neighbourhood on dense graphs) and opens its placements, cluster membership and co-occurring terms in the inspector panel.
 - **Filters and Export**: Adjust keyword depth (`15` to `120`), overlay sentence co-occurrence edges, switch to full-screen view or download clean SVG output.
 
 ![3D Knowledge Graph Topic Clusters](./docs/screenshots/02-knowledge-graph-clusters.png)
 
-### 4. Heading Hierarchy Mapping
+### 5. Heading Hierarchy Mapping
 
 Toggle from **Topic clusters** to **Heading hierarchy** (in either **Network** or **Tree** mode) to inspect how each `H1`, `H2` and `H3` heading targets high-relevance phrases and whether its body copy reinforces those phrases.
 
 ![Heading Hierarchy 3D Network](./docs/screenshots/03-heading-hierarchy-graph.png)
 
-### 5. Keywords, Microsoft Bing and seodata.dev Volume Table
+### 6. Keywords, Microsoft Bing and seodata.dev Volume Table
 
 The **Keywords & Volume** table provides a sortable breakdown of relevance scores, tier badges, clusters, word counts, copy density, section spread and exact HTML placement flags (`Title`, `H1`, `URL`, `Meta`, `H2`, `H3`, `Bold`) paired with two demand sources:
 - **Bing Search Vol.**: Organic impressions from Microsoft Bing, labelled `Source: Microsoft Bing API`.
@@ -110,7 +128,7 @@ Both batch lookups and single-keyword queries are supported alongside CSV export
 
 ![Keywords, Bing and seodata.dev Data Table](./docs/screenshots/04-keywords-bing-table.png)
 
-### 6. Chrome UX Report (CrUX) Field Performance
+### 7. Chrome UX Report (CrUX) Field Performance
 
 The **UX Report (CrUX)** panel integrates Google's Chrome UX Report API (adapted from [`alaric-visi/crux-api`](https://github.com/alaric-visi/crux-api)) to benchmark real-user 28-day performance and 40-week historical trends:
 - **Core Web Vitals and Diagnostics**: Evaluates p75 thresholds and Good / Needs Work / Poor histograms for `LCP`, `INP`, `CLS`, `FCP`, `TTFB` and `RTT`.
@@ -120,7 +138,7 @@ The **UX Report (CrUX)** panel integrates Google's Chrome UX Report API (adapted
 
 ![Chrome UX Report (CrUX) Field Performance](./docs/screenshots/08-ux-report-crux.png)
 
-### 7. Google Lighthouse Audit Report
+### 8. Google Lighthouse Audit Report
 
 The **Lighthouse** panel runs full 4-category Google Lighthouse audits (**Performance**, **Accessibility**, **Best Practices** and **SEO**) directly from your browser via PageSpeed Insights v5, or parses local `.lhr.json` exports produced by the `GoogleChrome/lighthouse` CLI or Chrome DevTools:
 - **Weighted Score Gauges and Lab Metrics**: Visualises category gauges alongside all 7 lab timings (`FCP`, `LCP`, `TBT`, `CLS`, `SI`, `TTI` and `TTFB`) with exact scoring weights.
@@ -129,7 +147,7 @@ The **Lighthouse** panel runs full 4-category Google Lighthouse audits (**Perfor
 
 ![Google Lighthouse Audit Report](./docs/screenshots/10-lighthouse-audit.png)
 
-### 8. Official Lighthouse Stack Packs and Multi-Build Presets
+### 9. Official Lighthouse Stack Packs and Multi-Build Presets
 
 Integrated directly from [`GoogleChrome/lighthouse-stack-packs`](https://github.com/GoogleChrome/lighthouse-stack-packs), the Lighthouse workspace resolves all **15 official Stack Packs** (`WordPress`, `WP Rocket`, `Next.js`, `React`, `Angular`, `Nuxt`, `Gatsby`, `Drupal`, `Magento`, `Joomla`, `Wix`, `NitroPack`, `Ezoic`, `October CMS` and `AMP`):
 - **Hybrid Detection and Manual Override**: Hydrates native `lhr.stackPacks`, falls back to asset and URL heuristic matching (`/_next/static/`, `/wp-content/`, `wp-content/cache/wp-rocket/`, `/_nuxt/`, `/static/version...`, `mage/cookies`, `wixstatic.com`, `/sites/default/files/` and more) when PSI omits `stackPacks` and provides the **Stack: Auto-detect** dropdown to preview guidance for any platform.
@@ -138,7 +156,7 @@ Integrated directly from [`GoogleChrome/lighthouse-stack-packs`](https://github.
 
 ![Lighthouse Entities and Active Stack Packs Panel](./docs/screenshots/11-lighthouse-stack-packs.png)
 
-### 9. Text Outline, Raw JSON and JSON Grid View
+### 10. Text Outline, Raw JSON and JSON Grid View
 
 Switch to **Text Outline** to inspect and export the analysed document in three formats:
 - **Plain Text**: Indented ASCII topic cluster and heading tree ready for briefs or engineering tickets.
@@ -147,13 +165,13 @@ Switch to **Text Outline** to inspect and export the analysed document in three 
 
 ![Text Outline JSON Grid View](./docs/screenshots/09-json-grid-view.png)
 
-### 10. Written Audit Report (with CrUX and Lighthouse Findings)
+### 11. Written Audit Report (with CrUX and Lighthouse Findings)
 
 The **Audit Report** tab compiles a printable and Markdown-exportable diagnostic brief containing a main-topic placement checklist, top keyword metrics, cluster breakdown, section-by-section support alignment scores (`Strong`, `Moderate` or `Weak`), structural issues, citation notices and **UX Report (CrUX) findings** plus **Lighthouse & Stack Pack findings** appended at the bottom of the report.
 
 ![Written Audit Report](./docs/screenshots/07-audit-report.png)
 
-### 11. Client-Side API Key Integrations
+### 12. Client-Side API Key Integrations
 
 Under **Integrations** (accessible from the sidebar or top header pill), users save credentials exclusively inside browser `localStorage` (`ps_api_keys_v1`) for **Microsoft Bing Search API**, **seodata.dev API**, **Google CrUX API** and **Google Lighthouse API** (including optional reuse of a saved CrUX Google key or anonymous PageSpeed Insights execution). No secrets ever touch the repository or server logs.
 
@@ -228,20 +246,27 @@ Tiers assign **Primary** ($\ge 65$), **Secondary** ($\ge 45$), **Supporting** ($
 - **Heading Alignment**: Every section receives a `0` to `100` support score combining heading keyword recurrence (50%), supporting term density (30%) and section depth (20%), segmented into **Strong** ($\ge 70$), **Moderate** ($40$ to $69$) and **Weak** ($< 40$).
 - **Sentence Co-occurrence**: Pairwise keyword appearances inside identical sentence boundaries populate edge weights for the 3D Knowledge Graph.
 
-### 5. Browser-Direct Lighthouse Execution and Local LHR Ingestion
+### 5. On-Page Content Auditing, Louvain Topic Clustering and Viewport Containment
+
+Powered by [`src/lib/onpage-keyword-service.ts`](./src/lib/onpage-keyword-service.ts), [`src/studio/onpage-graph.ts`](./src/studio/onpage-graph.ts), [`src/studio/onpage-view.ts`](./src/studio/onpage-view.ts) and [`src/studio/graph-bounds.ts`](./src/studio/graph-bounds.ts):
+- **Lexical Analysis and Scoring (`analyseOnPage`)**: Strips navigation chrome to isolate editorial blocks, applies optional `porter2()` stemming, scores terms against a `19,846`-word English Zipf IDF reference (`idfOf`), measures readability and `movingTTR()` variety and computes composite scores (`Content 40%`, `On-Page 35%`, `Target 25%`) alongside SERP preview checks.
+- **Modularity Graph (`louvainClusters`) and Gap Benchmarking (`compareOnPageSources`)**: Builds Ochiai co-occurrence similarity matrices (`10` to `60` configurable nodes), partitions terms into topic communities, extracts sentence matches via `concordance()` and identifies competitor topic and named-entity gaps.
+- **Viewport Framing and Interaction Geometry (`src/studio/graph-bounds.ts`)**: `fitCamera3dToViewport()` and `clampPanCamera3d()` bound 3D focus transitions and pan gestures inside safe HUD insets down to `GRAPH_3D_MIN_READABLE_ZOOM` (`0.58`), whilst `compute2dContainmentWorldBox()` and `ensureNodeInViewport2D()` constrain the 2D Louvain Knowledge Graph simulation, mouse-wheel zoom and screen-space node dragging so interactive selections stay inside the viewport unless density overflows a readable scale.
+
+### 6. Browser-Direct Lighthouse Execution and Local LHR Ingestion
 
 Implemented in [`src/lib/lighthouse-service.ts`](./src/lib/lighthouse-service.ts) and [`src/studio/lighthouse-view.ts`](./src/studio/lighthouse-view.ts) (with DOM builders in [`src/studio/lighthouse-sections.ts`](./src/studio/lighthouse-sections.ts)):
 - **Direct Client Execution**: `callPageSpeed()` queries `https://www.googleapis.com/pagespeedonline/v5/runPagespeed` directly from the browser across all four Lighthouse categories (`performance`, `accessibility`, `best-practices` and `seo`) with a `90s` timeout (`PSI_TIMEOUT_MS`), preventing serverless function timeout or LHR JSON response size truncation.
 - **Session Cache and LHR Import**: Retains the latest `6` Lighthouse results in memory per session (`LH_CACHE_LIMIT`), parses local `.lhr.json` CLI/DevTools reports via `parseImportedLhrJson()` and sanitises Markdown links inside audit descriptions through `renderLhDescriptionHtml()`.
 
-### 6. Stack Pack Detection Engine and Heuristic Corpus Scanning
+### 7. Stack Pack Detection Engine and Heuristic Corpus Scanning
 
 [`src/lib/lighthouse-stack-packs.ts`](./src/lib/lighthouse-stack-packs.ts) and [`src/lib/lighthouse-stack-packs-data.ts`](./src/lib/lighthouse-stack-packs-data.ts) power platform-specific recommendations:
 - **15 Bundled Packs**: Includes `amp`, `angular`, `drupal`, `ezoic`, `gatsby`, `joomla`, `magento`, `next.js`, `nitropack`, `nuxt`, `octobercms`, `react`, `wix`, `wordpress` and `wp-rocket` with bundled SVG icons validated via `isSafeStackIconUri()` (`data:image/svg+xml` / PNG / JPEG / WebP only).
 - **Resolution Precedence**: `resolveLighthouseStackPacks(lhr, overridePackId)` checks explicit manual selection first, then hydrates native `lhr.stackPacks` and finally scans up to `40,000` characters per audit item table (`collectLhrCorpus`) against deterministic asset/URL regex rules (`HEURISTIC_RULES`).
 - **Grouped Audit Mapping**: `summarizeStackPackGuidance(lhr, packs)` partitions rules into **actionable** (`score === null || score < 0.9`, ordered worst-first), **passed** and **reference** playbook tips so users see immediate fixes alongside the complete platform catalogue.
 
-### 7. Stateless Proxy Telemetry (Bing, seodata.dev and CrUX)
+### 8. Stateless Proxy Telemetry (Bing, seodata.dev and CrUX)
 
 Runtime requests for third-party APIs that require server-side CORS brokering route through a single request dispatcher shared by [`vite.config.ts`](./vite.config.ts), [`server.mjs`](./server.mjs) (via [`src/lib/node-bridge.ts`](./src/lib/node-bridge.ts)) and [`netlify/functions/analyze.mts`](./netlify/functions/analyze.mts):
 - **Client Keys**: Stored in `localStorage` under `ps_api_keys_v1` via [`src/lib/api-keys.ts`](./src/lib/api-keys.ts).
@@ -249,7 +274,7 @@ Runtime requests for third-party APIs that require server-side CORS brokering ro
 - **seodata.dev (`src/lib/seodata-handler.ts`, `src/lib/seodata-service.ts`)**: Dispatches country-targeted requests to `api.seodata.dev/v1/keyword` with Bearer auth or optional anonymous free tier, tagged `Source: seodata.dev API`.
 - **Google CrUX (`src/lib/crux-handler.ts`, `src/lib/crux-service.ts`)**: Queries 28-day field records and 40-week historical timeseries, omitting `form_factors` automatically when filtered to a single form factor and returning `canFallbackToOrigin: true` on URL `404` responses.
 
-### 8. Client-Side JSON Grid Engine
+### 9. Client-Side JSON Grid Engine
 
 [`src/lib/json-tools.ts`](./src/lib/json-tools.ts) and [`src/lib/json-grid.ts`](./src/lib/json-grid.ts) implement a dependency-free recursive lossless JSON parser (`LosslessNumber` preserving >53-bit integers) and structured grid renderer:
 - **`measureColumnSizing()`**: Samples up to `100` rows per column and assigns semantic column classes (`jg-col-compact`, `jg-col-text`, `jg-col-wide` and `jg-col-nested`) inside `.jg-table-scroll` containers to prevent squeezed text wrapping.
@@ -386,14 +411,14 @@ You can build and test the complete UI without external network requests or API 
 1. Click **Instant Sample HTML** on the homepage to parse built-in sample HTML alongside automatic CrUX and Lighthouse sample telemetry, or click **Load Test Data** in the sidebar to hydrate all panels immediately from [`src/lib/test-data.ts`](./src/lib/test-data.ts).
 2. Append query parameters for instant repeatable navigation during frontend work:
    - `?test=1` opens directly into **Overview**.
-   - `&nav=graph`, `data`, `ux`, `lighthouse`, `text`, `report` or `keys` jumps directly to that view.
+   - `&nav=onpage`, `graph`, `data`, `ux`, `lighthouse`, `text`, `report` or `keys` jumps directly to that view.
    - `&mode=structure&layout=tree&cooc=1&labels=1` preconfigures the Knowledge Graph.
    - `&lhBuild=wordpress-rocket` (or `nextjs-react`, `angular`, `drupal-nitropack`, `magento`, `nuxt`, `wix`) loads that specific Stack Pack site build fixture; combine with `&lhFilter=diagnostics` to jump straight into a Lighthouse tab.
    - `&textFormat=json&jsonView=grid` opens **Text Outline** directly in **JSON Grid View**.
 
 ### Running the Test Suite
 
-13 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
+15 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
 
 ```bash
 npm test
@@ -423,6 +448,7 @@ PORT=8765 npm start
 
 ## Technical SEO Use Cases
 
+- **On-Page Lexical, SERP and Competitor Gap Audits**: Benchmark target keywords, readability, seven-zone placement coverage, Louvain topic co-occurrence clusters and competitor missing entities from a single workspace.
 - **Heading Alignment and Content Gap Audits**: Pinpoint broad `H2` and `H3` headings undermined by thin or off-topic copy.
 - **Stack-Aware Speed Remediation**: Translate generic Lighthouse opportunities into concrete WordPress, WP Rocket, Next.js, React, Angular, Drupal, NitroPack, Magento or Nuxt fixes.
 - **Content Pruning and Cannibalisation Review**: Compare entity focus and primary/secondary topic distribution across competing pages.

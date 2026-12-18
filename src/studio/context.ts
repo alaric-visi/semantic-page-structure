@@ -107,14 +107,19 @@ export type StudioState = {
   onPageResult: OnPageAnalysisResult | null;
   onPageError: string | null;
   onPageTarget: string;
-  onPageSubTab: 'audit' | 'keywords' | 'placement' | 'compare';
+  onPageSecondary: string;
+  onPageGraphNodes: number;
+  onPageSubTab: 'audit' | 'keywords' | 'placement' | 'source' | 'compare';
   onPageTermSet: 'frequency' | 'phrase' | 'related' | 'entities';
   onPageKwDisplay: 'table' | 'graph';
+  onPageKwFilter: string;
+  onPageKwSort: { key: 'rank' | 'term' | 'freq' | 'density' | 'tfidf' | 'first'; dir: 'asc' | 'desc' };
   onPageRemoveStopwords: boolean;
   onPageStemWords: boolean;
   onPageMinPhraseWords: number;
   onPageMaxKeywords: number;
   onPageShowAllRecs: boolean;
+  onPageHighlightLong: boolean;
   onPageSelectedTerm: { word: string; key: string; also?: string[] } | null;
   onPageCompetitors: Array<{ source: OnPageScrapeSource; label: string }>;
   onPageCompareLoading: boolean;
@@ -246,14 +251,19 @@ export function createInitialState(): StudioState {
     onPageResult: null,
     onPageError: null,
     onPageTarget: '',
+    onPageSecondary: '',
+    onPageGraphNodes: 30,
     onPageSubTab: 'audit',
     onPageTermSet: 'frequency',
     onPageKwDisplay: 'table',
+    onPageKwFilter: '',
+    onPageKwSort: { key: 'rank', dir: 'desc' },
     onPageRemoveStopwords: true,
     onPageStemWords: false,
     onPageMinPhraseWords: 1,
     onPageMaxKeywords: 40,
     onPageShowAllRecs: false,
+    onPageHighlightLong: true,
     onPageSelectedTerm: null,
     onPageCompetitors: [],
     onPageCompareLoading: false,
