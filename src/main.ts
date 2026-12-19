@@ -3,6 +3,7 @@ import type { AnalysisResult } from './lib/types';
 import {
   getBingConfig,
   getCruxConfig,
+  getJinaConfig,
   getLighthouseConfig,
   getSeodataConfig,
 } from './lib/api-keys';
@@ -81,6 +82,7 @@ function initStudio(): void {
   }
 
   function setActiveNav(route: NavRoute): void {
+    const prevRoute = rootEl!.getAttribute('data-nav');
     let target: NavRoute = route;
     if (
       !state.data &&
@@ -105,6 +107,7 @@ function initStudio(): void {
       studio.syncCruxFormFromStorage();
       studio.syncSeodataFormFromStorage();
       studio.syncLighthouseFormFromStorage();
+      studio.syncJinaFormFromStorage();
       if (window.location.hash !== '#api-keys') {
         window.location.hash = 'api-keys';
       }
@@ -148,6 +151,9 @@ function initStudio(): void {
 
     if (topbarTitleEl) {
       topbarTitleEl.textContent = NAV_TITLES[target] || 'Overview';
+    }
+    if (prevRoute !== target) {
+      window.scrollTo({ top: 0, left: 0 });
     }
   }
 
@@ -359,6 +365,7 @@ function initStudio(): void {
     const {
       getTestAnalysisData,
       getTestCruxData,
+      getTestJinaData,
       getTestLighthouseData,
     } = await loadTestFixtures();
     const testData = getTestAnalysisData();
@@ -373,6 +380,8 @@ function initStudio(): void {
       if (inputModeBadge) inputModeBadge.textContent = 'URL Fetch';
     }
     showErr('');
+    state.jinaData = getTestJinaData(testData.url);
+    state.jinaError = null;
     load(testData, getTestCruxData(), lhFixture);
     if (lhDemoBuildSel) lhDemoBuildSel.value = lhBuildPreset;
     if (lhTargetUrl && lhFixture.requestedUrl) lhTargetUrl.value = lhFixture.requestedUrl;
@@ -382,6 +391,36 @@ function initStudio(): void {
   $('#emptySampleBtn')?.addEventListener('click', runInstantSample);
   $('#btnLoadTestData')?.addEventListener('click', () => void loadTestData());
   $('#navLoadTestData')?.addEventListener('click', () => void loadTestData());
+
+  const useJinaAnalyzeCheck = $<HTMLInputElement>('#useJinaAnalyzeCheck');
+  const analyzeJinaSetupLink = $<HTMLButtonElement>('#analyzeJinaSetupLink');
+
+  function syncAnalyzeJinaControl(): void {
+    const jina = getJinaConfig();
+    if (useJinaAnalyzeCheck) {
+      useJinaAnalyzeCheck.checked = Boolean(jina?.key && jina?.useForAnalyzeFallback);
+    }
+    if (analyzeJinaSetupLink) {
+      analyzeJinaSetupLink.textContent = jina?.key
+        ? 'Jina Key Active · Settings'
+        : 'Connect Jina Key ↗';
+    }
+  }
+  syncAnalyzeJinaControl();
+
+  analyzeJinaSetupLink?.addEventListener('click', () => {
+    studio.openApiKeysPage();
+  });
+
+  // Synchronise Jina Analyze option whenever keys change via Integrations
+  document.addEventListener('click', (e) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target?.closest('#btnSaveJinaKey, #btnTestJinaKey, #btnRemoveJinaKey, #btnClearAllKeys, #btn-back-to-studio')
+    ) {
+      setTimeout(syncAnalyzeJinaControl, 0);
+    }
+  });
 
   const form = $<HTMLFormElement>('#f');
   form?.addEventListener('submit', (e) => {
@@ -405,9 +444,16 @@ function initStudio(): void {
     const url = urlInput?.value.trim() || '';
     const html =
       htmlBox?.style.display === 'flex' ? htmlInput?.value || '' : '';
+    const wantsJina = Boolean(useJinaAnalyzeCheck?.checked && !html);
+    const jina = getJinaConfig();
 
     if (!url && !html.trim()) {
       showErr('Enter a URL (or paste HTML) to analyse.');
+      return;
+    }
+
+    if (wantsJina && !jina?.key) {
+      showErr('Connect your Jina AI Reader API key in Integrations to use the Jina browser engine.');
       return;
     }
 
@@ -419,12 +465,24 @@ function initStudio(): void {
       const r = await fetch('/api/page-structure/analyze', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url, html }),
+        body: JSON.stringify(
+          wantsJina && jina
+            ? {
+                url,
+                html,
+                useJina: true,
+                jinaApiKey: jina.key,
+                jinaEngine: jina.engine || 'browser',
+                jinaRemoveOverlay: Boolean(jina.removeOverlay),
+              }
+            : { url, html }
+        ),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
       if (loadSampleTelemetry) {
-        const { getTestCruxData, getTestLighthouseData } = await loadTestFixtures();
+        const { getTestCruxData, getTestJinaData, getTestLighthouseData } = await loadTestFixtures();
+        state.jinaData = getTestJinaData((j as AnalysisResult).url);
         load(j as AnalysisResult, getTestCruxData(), getTestLighthouseData());
       } else {
         load(j as AnalysisResult);
@@ -447,6 +505,11 @@ function initStudio(): void {
   ): void {
     const skipAutoFetch = testCrux !== undefined;
     state.data = d;
+    if (!skipAutoFetch) {
+      state.jinaData = null;
+    }
+    state.jinaError = null;
+    state.jinaLoading = false;
     state.selected = null;
     const kwEntries: [string, ClientKeyword][] = d.keywords.map((k) => [
       k.id,
@@ -608,7 +671,7 @@ function initStudio(): void {
       if (lblEl) lblEl.checked = true;
     }
     const textFmt = params.get('textFormat');
-    if (textFmt === 'json' || textFmt === 'text') {
+    if (textFmt === 'json' || textFmt === 'text' || textFmt === 'jina') {
       state.textFormat = textFmt;
     }
     const jsonMode = params.get('jsonView');

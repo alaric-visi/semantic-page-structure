@@ -40,11 +40,25 @@ export interface LighthouseApiConfig {
   lastError?: string;
 }
 
+export interface JinaApiConfig {
+  key: string;
+  engine?: 'auto' | 'browser' | 'direct';
+  returnFormat?: 'markdown' | 'text' | 'html';
+  retainImages?: 'all' | 'alt' | 'none';
+  linkStyle?: 'inline' | 'referenced' | 'none';
+  removeOverlay?: boolean;
+  useForAnalyzeFallback?: boolean;
+  lastTested?: string;
+  isValid?: boolean;
+  lastError?: string;
+}
+
 export interface StoredApiKeys {
   bing?: BingApiConfig;
   crux?: CruxApiConfig;
   seodata?: SeodataApiConfig;
   lighthouse?: LighthouseApiConfig;
+  jina?: JinaApiConfig;
   google?: { key: string };
   openai?: { key: string };
 }
@@ -73,7 +87,7 @@ export function saveStoredApiKeys(keys: StoredApiKeys): void {
   }
 }
 
-type ProviderId = 'bing' | 'crux' | 'seodata' | 'lighthouse';
+type ProviderId = 'bing' | 'crux' | 'seodata' | 'lighthouse' | 'jina';
 type ConfigOf<K extends ProviderId> = NonNullable<StoredApiKeys[K]>;
 
 const hasKey = (cfg: { key?: string }): boolean => Boolean(cfg.key?.trim());
@@ -151,6 +165,22 @@ const lighthouse = providerStore(
 export const getLighthouseConfig = lighthouse.get;
 export const saveLighthouseConfig = lighthouse.save;
 export const removeLighthouseConfig = lighthouse.remove;
+
+const jina = providerStore(
+  'jina',
+  {
+    engine: 'auto',
+    returnFormat: 'markdown',
+    retainImages: 'all',
+    linkStyle: 'inline',
+    removeOverlay: false,
+    useForAnalyzeFallback: false,
+  },
+  hasKey,
+);
+export const getJinaConfig = jina.get;
+export const saveJinaConfig = jina.save;
+export const removeJinaConfig = jina.remove;
 
 export function clearAllApiKeys(): void {
   if (typeof window === 'undefined' || !window.localStorage) return;

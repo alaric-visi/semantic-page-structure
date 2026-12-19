@@ -14,7 +14,8 @@ import type {
   SectionEntry,
 } from '../lib/types';
 import type { OnPageAnalysisResult } from '../lib/onpage-keyword-service';
-import { getCruxConfig, getLighthouseConfig } from '../lib/api-keys';
+import { getCruxConfig, getJinaConfig, getLighthouseConfig } from '../lib/api-keys';
+import type { JinaExtractResult, JinaWrapperMode } from '../lib/jina-service';
 import { escHtml } from '../lib/html';
 import {
   type CruxApiResponse,
@@ -68,8 +69,13 @@ export type StudioState = {
   limit: number;
   cooc: boolean;
   allLabels: boolean;
-  textFormat: 'text' | 'json';
+  textFormat: 'text' | 'json' | 'jina';
   jsonViewMode: 'raw' | 'grid';
+  jinaWrapper: JinaWrapperMode;
+  jinaData: JinaExtractResult | null;
+  jinaLoading: boolean;
+  jinaError: string | null;
+  jinaChunkTokens: number;
   jgPathFormat: PathFormat;
   jgSelectedPath: JsonPath | null;
   jgMatches: SearchMatch[];
@@ -186,6 +192,7 @@ export interface StudioHooks {
   syncCruxFormFromStorage(): void;
   syncSeodataFormFromStorage(): void;
   syncLighthouseFormFromStorage(): void;
+  syncJinaFormFromStorage(): void;
   // overview-view
   renderSummary(): void;
   // onpage-view
@@ -224,6 +231,11 @@ export function createInitialState(): StudioState {
     allLabels: false,
     textFormat: 'text',
     jsonViewMode: 'raw',
+    jinaWrapper: 'raw',
+    jinaData: null,
+    jinaLoading: false,
+    jinaError: null,
+    jinaChunkTokens: 350,
     jgPathFormat: 'js',
     jgSelectedPath: null,
     jgMatches: [],

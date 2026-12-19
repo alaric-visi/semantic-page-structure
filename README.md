@@ -2,7 +2,7 @@
 
 An open-source, client-first technical SEO intelligence workspace that reverse-engineers on-page topical authority, heading hierarchy, semantic keyword distribution, real-user Core Web Vitals and Lighthouse diagnostics.
 
-Built for technical SEOs, content architects and search engineers, this application parses live URLs or pasted HTML, strips document boilerplate, reconstructs the nested heading tree, evaluates candidate phrases across on-page placement zones, clusters entities and correlates structural findings with live **Microsoft Bing**, **seodata.dev**, **Google Chrome UX Report (CrUX)** and **Google Lighthouse** telemetry (complete with all **15 official Lighthouse Stack Packs**).
+Built for technical SEOs, content architects and search engineers, this application parses live URLs or pasted HTML, strips document boilerplate, reconstructs the nested heading tree, evaluates candidate phrases across on-page placement zones, clusters entities and correlates structural findings with live **Microsoft Bing**, **seodata.dev**, **Google Chrome UX Report (CrUX)**, **Google Lighthouse** (complete with all **15 official Lighthouse Stack Packs**) and **Jina AI Reader (`r.jina.ai`)** telemetry.
 
 ![Semantic Page Structure Studio Overview Dashboard](./docs/screenshots/01-overview-dashboard.png)
 
@@ -21,7 +21,7 @@ Built for technical SEOs, content architects and search engineers, this applicat
   - [7. Chrome UX Report (CrUX) Field Performance](#7-chrome-ux-report-crux-field-performance)
   - [8. Google Lighthouse Audit Report](#8-google-lighthouse-audit-report)
   - [9. Official Lighthouse Stack Packs and Multi-Build Presets](#9-official-lighthouse-stack-packs-and-multi-build-presets)
-  - [10. Text Outline, Raw JSON and JSON Grid View](#10-text-outline-raw-json-and-json-grid-view)
+  - [10. Text Outline, Raw JSON, JSON Grid View and Jina Markdown](#10-text-outline-raw-json-json-grid-view-and-jina-markdown)
   - [11. Written Audit Report (with CrUX and Lighthouse Findings)](#11-written-audit-report-with-crux-and-lighthouse-findings)
   - [12. Client-Side API Key Integrations](#12-client-side-api-key-integrations)
 - [System Architecture](#system-architecture)
@@ -32,7 +32,7 @@ Built for technical SEOs, content architects and search engineers, this applicat
   - [5. On-Page Content Auditing, Louvain Topic Clustering and Viewport Containment](#5-on-page-content-auditing-louvain-topic-clustering-and-viewport-containment)
   - [6. Browser-Direct Lighthouse Execution and Local LHR Ingestion](#6-browser-direct-lighthouse-execution-and-local-lhr-ingestion)
   - [7. Stack Pack Detection Engine and Heuristic Corpus Scanning](#7-stack-pack-detection-engine-and-heuristic-corpus-scanning)
-  - [8. Stateless Proxy Telemetry (Bing, seodata.dev and CrUX)](#8-stateless-proxy-telemetry-bing-seodatadev-and-crux)
+  - [8. Stateless Proxy Telemetry (Bing, seodata.dev, CrUX and Jina AI)](#8-stateless-proxy-telemetry-bing-seodatadev-crux-and-jina-ai)
   - [9. Client-Side JSON Grid Engine](#9-client-side-json-grid-engine)
 - [API Reference and Code Examples](#api-reference-and-code-examples)
   - [Analyse Endpoint (`/api/page-structure/analyze`)](#analyse-endpoint-apipage-structureanalyze)
@@ -156,14 +156,16 @@ Integrated directly from [`GoogleChrome/lighthouse-stack-packs`](https://github.
 
 ![Lighthouse Entities and Active Stack Packs Panel](./docs/screenshots/11-lighthouse-stack-packs.png)
 
-### 10. Text Outline, Raw JSON and JSON Grid View
+### 10. Text Outline, Raw JSON, JSON Grid View and Jina Markdown
 
-Switch to **Text Outline** to inspect and export the analysed document in three formats:
+Switch to **Text Outline** to inspect and export the analysed document across three top-level modes:
 - **Plain Text**: Indented ASCII topic cluster and heading tree ready for briefs or engineering tickets.
-- **Raw JSON**: Syntax-highlighted payload synced with any fetched Bing or `seodata.dev` volume data.
-- **JSON Grid View**: Powered by [`alaric-visi/json-grid-view`](https://github.com/alaric-visi/json-grid-view) (`src/lib/json-grid.ts`), rendering arrays as sortable tables or cards with content-aware column sizing (`measureColumnSizing`), horizontal scroll preservation, live search, copyable `JS Path` / `JSONPath` / `jq` paths and formula-safe CSV export.
+- **Raw JSON & JSON Grid View**: Syntax-highlighted payload synced with any fetched Bing or `seodata.dev` volume data, plus an interactive table/card explorer powered by [`alaric-visi/json-grid-view`](https://github.com/alaric-visi/json-grid-view) (`src/lib/json-grid.ts`) with content-aware column sizing, live search, copyable `JS Path` / `JSONPath` / `jq` paths and formula-safe CSV export.
+- **Jina Markdown (`r.jina.ai`)**: Adapted from [`alaric-visi/jina-ai-fetch-website`](https://github.com/alaric-visi/jina-ai-fetch-website) (`src/lib/jina-service.ts`), extracting clean LLM-ready **Markdown**, YAML **Frontmatter**, **`<document>` XML**, readable syntax-highlighted **Chunks (JSONL)** cards (with line numbers, token/character counters, adjustable chunk budget and per-card copy) and **Links & Images** summary tables. Supports CSS keep/remove selectors, overlay stripping, engine selection (`Auto`, `Browser (JS)` or `Direct`), format-aware downloads (`.md`, `.xml`, `.jsonl` or `.json`) and an offline **Sample Output** fixture.
 
 ![Text Outline JSON Grid View](./docs/screenshots/09-json-grid-view.png)
+
+![Text Outline Jina Markdown Chunks (JSONL) View](./docs/screenshots/14-jina-markdown-chunks.png)
 
 ### 11. Written Audit Report (with CrUX and Lighthouse Findings)
 
@@ -173,9 +175,11 @@ The **Audit Report** tab compiles a printable and Markdown-exportable diagnostic
 
 ### 12. Client-Side API Key Integrations
 
-Under **Integrations** (accessible from the sidebar or top header pill), users save credentials exclusively inside browser `localStorage` (`ps_api_keys_v1`) for **Microsoft Bing Search API**, **seodata.dev API**, **Google CrUX API** and **Google Lighthouse API** (including optional reuse of a saved CrUX Google key or anonymous PageSpeed Insights execution). No secrets ever touch the repository or server logs.
+Under **Integrations** (accessible from the sidebar or top header pill), users save credentials exclusively inside browser `localStorage` (`ps_api_keys_v1`) for **Microsoft Bing Search API**, **seodata.dev API**, **Google CrUX API**, **Google Lighthouse API** (including optional reuse of a saved CrUX Google key or anonymous PageSpeed Insights execution) and **Jina AI Reader API (`r.jina.ai`)** with Bearer auth, engine/format defaults, image and link style controls, overlay stripping and an optional **New Analysis** browser-engine toggle for JS-rendered SPAs. No secrets ever touch the repository or server logs.
 
 ![API Keys and External Integrations](./docs/screenshots/05-api-keys-integrations.png)
+
+![Jina AI Reader API Connector Card](./docs/screenshots/15-jina-api-connector.png)
 
 ---
 
@@ -266,13 +270,14 @@ Implemented in [`src/lib/lighthouse-service.ts`](./src/lib/lighthouse-service.ts
 - **Resolution Precedence**: `resolveLighthouseStackPacks(lhr, overridePackId)` checks explicit manual selection first, then hydrates native `lhr.stackPacks` and finally scans up to `40,000` characters per audit item table (`collectLhrCorpus`) against deterministic asset/URL regex rules (`HEURISTIC_RULES`).
 - **Grouped Audit Mapping**: `summarizeStackPackGuidance(lhr, packs)` partitions rules into **actionable** (`score === null || score < 0.9`, ordered worst-first), **passed** and **reference** playbook tips so users see immediate fixes alongside the complete platform catalogue.
 
-### 8. Stateless Proxy Telemetry (Bing, seodata.dev and CrUX)
+### 8. Stateless Proxy Telemetry (Bing, seodata.dev, CrUX and Jina AI)
 
 Runtime requests for third-party APIs that require server-side CORS brokering route through a single request dispatcher shared by [`vite.config.ts`](./vite.config.ts), [`server.mjs`](./server.mjs) (via [`src/lib/node-bridge.ts`](./src/lib/node-bridge.ts)) and [`netlify/functions/analyze.mts`](./netlify/functions/analyze.mts):
 - **Client Keys**: Stored in `localStorage` under `ps_api_keys_v1` via [`src/lib/api-keys.ts`](./src/lib/api-keys.ts).
 - **Microsoft Bing (`src/lib/api-handler.ts`, `src/lib/bing-service.ts`)**: Proxies `GetKeywordStats` or Azure Cognitive Services with mandatory `Source: Microsoft Bing API` attribution.
 - **seodata.dev (`src/lib/seodata-handler.ts`, `src/lib/seodata-service.ts`)**: Dispatches country-targeted requests to `api.seodata.dev/v1/keyword` with Bearer auth or optional anonymous free tier, tagged `Source: seodata.dev API`.
 - **Google CrUX (`src/lib/crux-handler.ts`, `src/lib/crux-service.ts`)**: Queries 28-day field records and 40-week historical timeseries, omitting `form_factors` automatically when filtered to a single form factor and returning `canFallbackToOrigin: true` on URL `404` responses.
+- **Jina AI Reader (`/api/jina`, `src/lib/jina-handler.ts`, `src/lib/jina-service.ts`)**: Runs `validateSafeUrl()` SSRF checks on target URLs before forwarding to `https://r.jina.ai/`, supports pasted `{ html }` extraction and `useJina` headless browser rendering inside `/api/page-structure/analyze`, packs Markdown into RAG-ready JSONL chunks (`packChunks()`) and keeps `Content-Security-Policy` free of third-party Reader hosts.
 
 ### 9. Client-Side JSON Grid Engine
 
@@ -414,11 +419,11 @@ You can build and test the complete UI without external network requests or API 
    - `&nav=onpage`, `graph`, `data`, `ux`, `lighthouse`, `text`, `report` or `keys` jumps directly to that view.
    - `&mode=structure&layout=tree&cooc=1&labels=1` preconfigures the Knowledge Graph.
    - `&lhBuild=wordpress-rocket` (or `nextjs-react`, `angular`, `drupal-nitropack`, `magento`, `nuxt`, `wix`) loads that specific Stack Pack site build fixture; combine with `&lhFilter=diagnostics` to jump straight into a Lighthouse tab.
-   - `&textFormat=json&jsonView=grid` opens **Text Outline** directly in **JSON Grid View**.
+   - `&textFormat=json&jsonView=grid` opens **Text Outline** directly in **JSON Grid View**; `&textFormat=jina` opens **Jina Markdown** directly with offline sample output.
 
 ### Running the Test Suite
 
-15 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
+16 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), Jina Reader header building, chunk packing, formatting and SSRF protection (`jina.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
 
 ```bash
 npm test

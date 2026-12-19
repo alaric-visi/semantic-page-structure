@@ -1,5 +1,15 @@
 import type { SectionEntry } from '../lib/types';
 import { JSONGrid } from '../lib/json-grid';
+import { getJinaConfig } from '../lib/api-keys';
+import {
+  fetchJinaExtract,
+  formatJinaText,
+  packChunks,
+  toChunksJsonl,
+  type JinaEngine,
+  type JinaWrapperMode,
+} from '../lib/jina-service';
+import { isHttpUrl } from '../lib/url';
 import { download, slug } from './utils';
 import {
   findMatches,
@@ -214,7 +224,50 @@ export function createTextView(studio: Studio) {
     );
   }
 
+  const jinaSubToolbar = $('#jinaSubToolbar');
+  const jinaWrap = $('#jinaWrap');
+  const jinaMetaBar = $('#jinaMetaBar');
+  const jinaNoticeBar = $('#jinaNoticeBar');
+  const jinaPreOut = $('#jinaPreOut');
+  const jinaChunksWrap = $('#jinaChunksWrap');
+  const jinaLinksWrap = $('#jinaLinksWrap');
+  const jinaFetchBtn = $<HTMLButtonElement>('#jinaFetchBtn');
+  const jinaDemoBtn = $<HTMLButtonElement>('#jinaDemoBtn');
+  const jinaRunEngineSel = $<HTMLSelectElement>('#jinaRunEngineSel');
+  const jinaTargetSelInput = $<HTMLInputElement>('#jinaTargetSelInput');
+  const jinaRemoveSelInput = $<HTMLInputElement>('#jinaRemoveSelInput');
+  const jinaStripOverlayInput = $<HTMLInputElement>('#jinaStripOverlayInput');
+  const jinaChunkTokensLabel = $('#jinaChunkTokensLabel');
+  const jinaChunkTokensInput = $<HTMLInputElement>('#jinaChunkTokensInput');
+
+  function currentJinaOutput(): { text: string; ext: string; mime: string } {
+    const res = state.jinaData;
+    if (!res) return { text: '', ext: 'md', mime: 'text/markdown;charset=utf-8' };
+    const mode = state.jinaWrapper;
+    if (mode === 'chunks') {
+      const chunks = packChunks(res.content, state.jinaChunkTokens);
+      return {
+        text: toChunksJsonl(chunks, res.url, res.title),
+        ext: 'jsonl',
+        mime: 'application/x-ndjson;charset=utf-8',
+      };
+    }
+    if (mode === 'links') {
+      return {
+        text: JSON.stringify({ url: res.url, links: res.links, images: res.images }, null, 2),
+        ext: 'json',
+        mime: 'application/json;charset=utf-8',
+      };
+    }
+    return {
+      text: formatJinaText(res, mode),
+      ext: mode === 'document' ? 'xml' : 'md',
+      mime: mode === 'document' ? 'application/xml;charset=utf-8' : 'text/markdown;charset=utf-8',
+    };
+  }
+
   function currentOutlineText(): string {
+    if (state.textFormat === 'jina') return currentJinaOutput().text;
     return state.textFormat === 'json' ? buildTextJson() : buildText();
   }
 
@@ -382,22 +435,306 @@ export function createTextView(studio: Studio) {
     }
   });
 
+  async function runJinaExtraction(): Promise<void> {
+    if (!state.data) return;
+    const cfg = getJinaConfig();
+    if (!cfg?.key) {
+      state.jinaError = 'Connect a Jina AI Reader API key in Integrations to fetch live URLs or pasted HTML via r.jina.ai.';
+      renderText();
+      return;
+    }
+
+    const url = isHttpUrl(state.data.url) ? state.data.url : '';
+    const htmlInput = $<HTMLTextAreaElement>('#html')?.value.trim() || '';
+    if (!url && !htmlInput) {
+      state.jinaError = 'No public HTTP URL or pasted HTML is available for live Jina extraction. Try Sample Output instead.';
+      renderText();
+      return;
+    }
+
+    state.jinaLoading = true;
+    state.jinaError = null;
+    renderText();
+
+    try {
+      const engine = (jinaRunEngineSel?.value as JinaEngine) || cfg.engine || 'auto';
+      const extracted = await fetchJinaExtract({
+        url,
+        html: url ? '' : htmlInput,
+        config: cfg,
+        options: {
+          engine,
+          returnFormat: cfg.returnFormat || 'markdown',
+          targetSelector: jinaTargetSelInput?.value.trim() || undefined,
+          removeSelector: jinaRemoveSelInput?.value.trim() || undefined,
+          removeOverlay: Boolean(jinaStripOverlayInput?.checked),
+        },
+      });
+      state.jinaData = extracted;
+      state.jinaError = null;
+    } catch (err) {
+      state.jinaError = err instanceof Error ? err.message : String(err);
+    } finally {
+      state.jinaLoading = false;
+      renderText();
+    }
+  }
+
+  /** Tokenises JSON with PrismJS-style spans and line numbers for readable Chunks display. */
+  function highlightPrismJsonLines(prettyJson: string): string {
+    const highlighted = esc(prettyJson).replace(
+      /(&quot;(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\&]|&(?!quot;))*&quot;(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+-]?\d+)?|[{}\[\],:])/g,
+      (match) => {
+        if (/^[{}\[\],:]$/.test(match)) {
+          return `<span class="prism-tok-punct">${match}</span>`;
+        }
+        if (match.startsWith('&quot;')) {
+          return match.endsWith(':')
+            ? `<span class="prism-tok-prop">${match.slice(0, -1)}</span><span class="prism-tok-punct">:</span>`
+            : `<span class="prism-tok-str">${match}</span>`;
+        }
+        if (match === 'true' || match === 'false') {
+          return `<span class="prism-tok-bool">${match}</span>`;
+        }
+        if (match === 'null') {
+          return `<span class="prism-tok-null">${match}</span>`;
+        }
+        return `<span class="prism-tok-num">${match}</span>`;
+      }
+    );
+    return highlighted
+      .split('\n')
+      .map(
+        (line, idx) =>
+          `<div class="prism-line"><span class="prism-ln" aria-hidden="true">${idx + 1}</span><span class="prism-code">${line || ' '}</span></div>`
+      )
+      .join('');
+  }
+
+  function renderJinaChunksPanel(resNonNull: NonNullable<typeof state.jinaData>): string {
+    const chunks = packChunks(resNonNull.content, state.jinaChunkTokens);
+    if (!chunks.length) {
+      return '<div class="jina-notice-bar">No text chunks available for this document.</div>';
+    }
+    return chunks
+      .map((chunk, i) => {
+        const record = {
+          id: `${resNonNull.title || resNonNull.url}#chunk-${chunk.index + 1}`,
+          url: resNonNull.url,
+          title: resNonNull.title,
+          chunk_index: chunk.index,
+          heading: chunk.heading,
+          tokens: chunk.tokens,
+          text: chunk.text,
+        };
+        const pretty = JSON.stringify(record, null, 2);
+        return `
+          <article class="jina-chunk-card">
+            <header class="jina-chunk-head">
+              <div class="jina-chunk-title-row">
+                <span class="jina-chunk-badge">Chunk ${i + 1} of ${chunks.length}</span>
+                <strong class="jina-chunk-heading">${esc(chunk.heading)}</strong>
+              </div>
+              <div class="jina-chunk-stats">
+                <span class="jina-meta-chip">${fmt(chunk.tokens)} tokens</span>
+                <span class="jina-meta-chip">${fmt(chunk.chars)} chars</span>
+                <button type="button" class="btn btn-xs jina-copy-chunk-btn" data-chunk-idx="${i}">Copy JSONL line</button>
+              </div>
+            </header>
+            <div class="prism-json-block" role="region" aria-label="Chunk ${i + 1} JSON payload">${highlightPrismJsonLines(pretty)}</div>
+          </article>
+        `;
+      })
+      .join('');
+  }
+
+  function renderJinaLinksPanel(resNonNull: NonNullable<typeof state.jinaData>): string {
+    const linkRows = resNonNull.links.length
+      ? resNonNull.links
+          .slice(0, 120)
+          .map(
+            (l) => `
+              <tr>
+                <td>${esc(l.text || 'Link')}</td>
+                <td class="mono small">${
+                  isHttpUrl(l.url)
+                    ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="link-external">${esc(l.url)}</a>`
+                    : esc(l.url)
+                }</td>
+              </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="2" class="muted">No links summarised for this document.</td></tr>`;
+
+    const imageRows = resNonNull.images.length
+      ? resNonNull.images
+          .slice(0, 80)
+          .map(
+            (img) => `
+              <tr>
+                <td>${esc(img.alt || '—')}</td>
+                <td class="mono small">${
+                  isHttpUrl(img.url)
+                    ? `<a href="${esc(img.url)}" target="_blank" rel="noopener noreferrer" class="link-external">${esc(img.url)}</a>`
+                    : esc(img.url)
+                }</td>
+              </tr>`
+          )
+          .join('')
+      : `<tr><td colspan="2" class="muted">No images summarised for this document.</td></tr>`;
+
+    return `
+      <div class="jina-links-grid">
+        <div class="jina-links-card">
+          <h4>Links Summary (${resNonNull.links.length})</h4>
+          <div class="jina-table-scroll">
+            <table class="jina-summary-table">
+              <thead><tr><th>Anchor / Label</th><th>Target URL</th></tr></thead>
+              <tbody>${linkRows}</tbody>
+            </table>
+          </div>
+        </div>
+        <div class="jina-links-card">
+          <h4>Images Summary (${resNonNull.images.length})</h4>
+          <div class="jina-table-scroll">
+            <table class="jina-summary-table">
+              <thead><tr><th>Alt Text</th><th>Image URL</th></tr></thead>
+              <tbody>${imageRows}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderJinaPanel(): void {
+    const cfg = getJinaConfig();
+    if (jinaFetchBtn) {
+      jinaFetchBtn.disabled = state.jinaLoading;
+      jinaFetchBtn.textContent = state.jinaLoading
+        ? 'Fetching via Jina…'
+        : state.jinaData && !state.jinaData.isMock
+          ? 'Refresh via Jina'
+          : 'Fetch via Jina';
+    }
+    if (jinaChunkTokensLabel) {
+      jinaChunkTokensLabel.hidden = state.jinaWrapper !== 'chunks';
+    }
+    $$<HTMLButtonElement>('#jinaWrapperSeg button').forEach((b) => {
+      b.classList.toggle('on', b.dataset.v === state.jinaWrapper);
+    });
+
+    if (jinaNoticeBar) {
+      if (state.jinaError) {
+        jinaNoticeBar.hidden = false;
+        jinaNoticeBar.className = 'jina-notice-bar is-error';
+        jinaNoticeBar.innerHTML =
+          `<span>${esc(state.jinaError)}</span>` +
+          (!cfg?.key
+            ? ` <button type="button" class="btn btn-xs" id="jinaOpenKeysBtn">Open Integrations</button>`
+            : '');
+        $('#jinaOpenKeysBtn')?.addEventListener('click', () => studio.openApiKeysPage());
+      } else if (!state.jinaData && !state.jinaLoading) {
+        jinaNoticeBar.hidden = false;
+        jinaNoticeBar.className = 'jina-notice-bar';
+        jinaNoticeBar.innerHTML = cfg?.key
+          ? `<span>Click <strong>Fetch via Jina</strong> to extract clean LLM-ready Markdown, YAML frontmatter, chunks and link summaries for this URL via <code>r.jina.ai</code>.</span>`
+          : `<span>Connect a Jina AI key in <button type="button" class="btn-link-subtle" id="jinaOpenKeysInline">Integrations</button> for live extraction, or click <strong>Sample Output</strong> to explore Markdown, Chunks and Link views offline.</span>`;
+        $('#jinaOpenKeysInline')?.addEventListener('click', () => studio.openApiKeysPage());
+      } else {
+        jinaNoticeBar.hidden = true;
+      }
+    }
+
+    const res = state.jinaData;
+    if (jinaMetaBar) {
+      if (res) {
+        const chunks = packChunks(res.content, state.jinaChunkTokens);
+        jinaMetaBar.hidden = false;
+        jinaMetaBar.innerHTML = `
+          <span class="jina-meta-title">${esc(res.title)}</span>
+          <span class="jina-meta-chip">${fmt(res.tokens ?? 0)} tokens</span>
+          <span class="jina-meta-chip">${chunks.length} chunks</span>
+          <span class="jina-meta-chip">${res.links.length} links · ${res.images.length} images</span>
+          <span class="jina-meta-chip">${res.isMock ? 'Offline Sample Fixture' : esc(res.citation)}</span>
+        `;
+      } else {
+        jinaMetaBar.hidden = true;
+      }
+    }
+
+    if (!res) {
+      if (jinaPreOut) jinaPreOut.hidden = true;
+      if (jinaChunksWrap) jinaChunksWrap.hidden = true;
+      if (jinaLinksWrap) jinaLinksWrap.hidden = true;
+      return;
+    }
+
+    if (state.jinaWrapper === 'links') {
+      if (jinaPreOut) jinaPreOut.hidden = true;
+      if (jinaChunksWrap) jinaChunksWrap.hidden = true;
+      if (jinaLinksWrap) {
+        jinaLinksWrap.hidden = false;
+        jinaLinksWrap.innerHTML = renderJinaLinksPanel(res);
+      }
+    } else if (state.jinaWrapper === 'chunks') {
+      if (jinaPreOut) jinaPreOut.hidden = true;
+      if (jinaLinksWrap) jinaLinksWrap.hidden = true;
+      if (jinaChunksWrap) {
+        jinaChunksWrap.hidden = false;
+        jinaChunksWrap.innerHTML = renderJinaChunksPanel(res);
+        jinaChunksWrap.querySelectorAll<HTMLButtonElement>('[data-chunk-idx]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.dataset.chunkIdx);
+            const chunks = packChunks(res.content, state.jinaChunkTokens);
+            const target = chunks[idx];
+            if (!target) return;
+            const line = toChunksJsonl([target], res.url, res.title);
+            await navigator.clipboard.writeText(line);
+            const prev = btn.textContent;
+            btn.textContent = 'Copied ✓';
+            setTimeout(() => {
+              btn.textContent = prev || 'Copy JSONL line';
+            }, 1200);
+          });
+        });
+      }
+    } else {
+      if (jinaChunksWrap) jinaChunksWrap.hidden = true;
+      if (jinaLinksWrap) jinaLinksWrap.hidden = true;
+      if (jinaPreOut) {
+        jinaPreOut.hidden = false;
+        jinaPreOut.textContent = currentJinaOutput().text;
+      }
+    }
+  }
+
   function renderText(): void {
     const out = $('#textOut');
     const dlBtn = $<HTMLButtonElement>('#dlTxt');
     const hintEl = $('#textFormatHint');
     const isJson = state.textFormat === 'json';
+    const isJina = state.textFormat === 'jina';
     const isGrid = isJson && state.jsonViewMode === 'grid';
 
     if (dlBtn) {
-      dlBtn.textContent = isJson ? 'Download .json' : 'Download .txt';
+      if (isJina) {
+        const { ext } = currentJinaOutput();
+        dlBtn.textContent = `Download .${ext}`;
+        dlBtn.disabled = !state.jinaData;
+      } else {
+        dlBtn.disabled = false;
+        dlBtn.textContent = isJson ? 'Download .json' : 'Download .txt';
+      }
     }
     if (hintEl) {
-      hintEl.textContent = !isJson
-        ? 'Plain-text topical outline. Paste it into a content brief, specification or ticket.'
-        : isGrid
-          ? 'Interactive JSON Grid View with sortable array tables, search, path copy and CSV export.'
-          : 'Structured JSON outline of keywords, clusters, heading hierarchy and issues.';
+      hintEl.textContent = isJina
+        ? 'Jina AI Reader (r.jina.ai) Markdown, LLM frontmatter, token chunks and link summaries.'
+        : !isJson
+          ? 'Plain-text topical outline. Paste it into a content brief, specification or ticket.'
+          : isGrid
+            ? 'Interactive JSON Grid View with sortable array tables, search, path copy and CSV export.'
+            : 'Structured JSON outline of keywords, clusters, heading hierarchy and issues.';
     }
     $$<HTMLButtonElement>('#textFormatSeg button').forEach((b) => {
       b.classList.toggle('on', b.dataset.v === state.textFormat);
@@ -408,8 +745,15 @@ export function createTextView(studio: Studio) {
 
     if (jsonSubToolbar) jsonSubToolbar.hidden = !isJson;
     if (jsonGridControls) jsonGridControls.hidden = !isGrid;
-    if (out) out.hidden = isGrid;
+    if (jinaSubToolbar) jinaSubToolbar.hidden = !isJina;
+    if (jinaWrap) jinaWrap.hidden = !isJina;
+    if (out) out.hidden = isGrid || isJina;
     if (jsonGridWrap) jsonGridWrap.hidden = !isGrid;
+
+    if (isJina) {
+      renderJinaPanel();
+      return;
+    }
 
     if (isGrid) {
       const payload = buildTextJsonPayload();
@@ -435,9 +779,45 @@ export function createTextView(studio: Studio) {
 
   $$<HTMLButtonElement>('#textFormatSeg button').forEach((btn) => {
     btn.addEventListener('click', () => {
-      state.textFormat = btn.dataset.v === 'json' ? 'json' : 'text';
+      const v = btn.dataset.v;
+      state.textFormat = v === 'json' || v === 'jina' ? v : 'text';
+      if (v === 'jina' && !state.jinaData && !state.jinaLoading && getJinaConfig()?.key) {
+        void runJinaExtraction();
+        return;
+      }
       renderText();
     });
+  });
+
+  $$<HTMLButtonElement>('#jinaWrapperSeg button').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const v = btn.dataset.v as JinaWrapperMode | undefined;
+      if (v) {
+        state.jinaWrapper = v;
+        renderText();
+      }
+    });
+  });
+
+  jinaFetchBtn?.addEventListener('click', () => {
+    void runJinaExtraction();
+  });
+
+  jinaDemoBtn?.addEventListener('click', async () => {
+    const { getTestJinaData } = await import('../lib/test-data');
+    state.jinaData = getTestJinaData(state.data?.url);
+    state.jinaError = null;
+    renderText();
+  });
+
+  jinaChunkTokensInput?.addEventListener('input', () => {
+    const val = Number(jinaChunkTokensInput.value);
+    if (Number.isFinite(val) && val >= 80 && val <= 4000) {
+      state.jinaChunkTokens = Math.round(val);
+      if (state.textFormat === 'jina' && state.jinaWrapper === 'chunks') {
+        renderJinaPanel();
+      }
+    }
   });
 
   $$<HTMLButtonElement>('#jsonViewModeSeg button').forEach((btn) => {
@@ -459,6 +839,16 @@ export function createTextView(studio: Studio) {
   });
 
   $('#dlTxt')?.addEventListener('click', () => {
+    if (state.textFormat === 'jina') {
+      const out = currentJinaOutput();
+      if (!out.text) return;
+      download(
+        out.text,
+        `${slug(state.data?.url)}-jina.${out.ext}`,
+        out.mime
+      );
+      return;
+    }
     const isJson = state.textFormat === 'json';
     download(
       currentOutlineText(),

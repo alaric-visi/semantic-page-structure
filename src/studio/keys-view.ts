@@ -11,14 +11,23 @@ import {
   getLighthouseConfig,
   saveLighthouseConfig,
   removeLighthouseConfig,
+  getJinaConfig,
+  saveJinaConfig,
+  removeJinaConfig,
   clearAllApiKeys,
   type BingApiConfig,
   type CruxApiConfig,
   type SeodataApiConfig,
   type LighthouseApiConfig,
+  type JinaApiConfig,
 } from '../lib/api-keys';
 import { testBingKey } from '../lib/bing-service';
 import { testSeodataKey } from '../lib/seodata-service';
+import {
+  testJinaKey,
+  type JinaEngine,
+  type JinaReturnFormat,
+} from '../lib/jina-service';
 import {
   testCruxKey,
   type CruxFormFactor,
@@ -49,12 +58,14 @@ export function createKeysView(studio: Studio) {
     const crux = getCruxConfig();
     const seodata = getSeodataConfig();
     const lh = getLighthouseConfig();
+    const jina = getJinaConfig();
     const effectiveLhKey = resolveEffectiveLighthouseKey(lh);
     const hasBing = Boolean(bing?.key);
     const hasCrux = Boolean(crux?.key);
     const hasSeodata = Boolean(seodata);
     const hasLh = Boolean(effectiveLhKey);
-    const hasKey = hasBing || hasCrux || hasSeodata || hasLh;
+    const hasJina = Boolean(jina?.key);
+    const hasKey = hasBing || hasCrux || hasSeodata || hasLh || hasJina;
 
     headerKeyDot?.classList.toggle('dot-active', hasKey);
     sidebarKeyDot?.classList.toggle('dot-active', hasKey);
@@ -64,6 +75,7 @@ export function createKeysView(studio: Studio) {
     if (hasSeodata) activeShort.push('Seodata');
     if (hasCrux) activeShort.push('CrUX');
     if (lh?.key?.trim()) activeShort.push('Lighthouse');
+    if (hasJina) activeShort.push('Jina');
 
     if (headerKeyBadge) {
       headerKeyBadge.textContent =
@@ -86,6 +98,7 @@ export function createKeysView(studio: Studio) {
     }
     if (hasCrux) activeNames.push('Google CrUX API');
     if (hasLh) activeNames.push('Google Lighthouse API');
+    if (hasJina) activeNames.push('Jina AI Reader API');
     headerKeyDot?.setAttribute(
       'title',
       activeNames.length ? activeNames.join(' · ') : 'No API keys set'
@@ -443,6 +456,89 @@ export function createKeysView(studio: Studio) {
     lhCard.feedback('info', 'Lighthouse API configuration cleared from browser storage.');
   });
 
+  // ------------------------------------------------------------------ Jina AI Reader card
+  const jinaCard = createKeyCard($, 'jina');
+  const jinaEngineSelect = $<HTMLSelectElement>('#jinaEngineSelect');
+  const jinaFormatSelect = $<HTMLSelectElement>('#jinaFormatSelect');
+  const jinaRetainImagesSelect = $<HTMLSelectElement>('#jinaRetainImagesSelect');
+  const jinaLinkStyleSelect = $<HTMLSelectElement>('#jinaLinkStyleSelect');
+  const jinaRemoveOverlayCheck = $<HTMLInputElement>('#jinaRemoveOverlayCheck');
+  const jinaAnalyzeFallbackCheck = $<HTMLInputElement>('#jinaAnalyzeFallbackCheck');
+
+  function readJinaForm(key = jinaCard.keyValue()): JinaApiConfig {
+    return {
+      key,
+      engine: (jinaEngineSelect?.value as JinaEngine) || 'auto',
+      returnFormat: (jinaFormatSelect?.value as JinaReturnFormat) || 'markdown',
+      retainImages:
+        (jinaRetainImagesSelect?.value as JinaApiConfig['retainImages']) || 'all',
+      linkStyle:
+        (jinaLinkStyleSelect?.value as JinaApiConfig['linkStyle']) || 'inline',
+      removeOverlay: Boolean(jinaRemoveOverlayCheck?.checked),
+      useForAnalyzeFallback: Boolean(jinaAnalyzeFallbackCheck?.checked),
+    };
+  }
+
+  function syncJinaFormFromStorage(): void {
+    const jina = getJinaConfig();
+    if (jinaCard.input) jinaCard.input.value = jina?.key || '';
+    if (jinaEngineSelect) jinaEngineSelect.value = jina?.engine || 'auto';
+    if (jinaFormatSelect) jinaFormatSelect.value = jina?.returnFormat || 'markdown';
+    if (jinaRetainImagesSelect) jinaRetainImagesSelect.value = jina?.retainImages || 'all';
+    if (jinaLinkStyleSelect) jinaLinkStyleSelect.value = jina?.linkStyle || 'inline';
+    if (jinaRemoveOverlayCheck) jinaRemoveOverlayCheck.checked = Boolean(jina?.removeOverlay);
+    if (jinaAnalyzeFallbackCheck) {
+      jinaAnalyzeFallbackCheck.checked = Boolean(jina?.useForAnalyzeFallback);
+    }
+    jinaCard.setStatus(jina?.key ? 'connected' : 'inactive');
+    jinaCard.hideFeedback();
+  }
+
+  jinaCard.onSave(() => {
+    const key = jinaCard.keyValue();
+    if (!key) {
+      jinaCard.feedback('error', 'Please enter a valid Jina AI API key (starts with jina_…).');
+      return;
+    }
+    saveJinaConfig(readJinaForm(key));
+    jinaCard.setStatus('connected', 'Saved & Ready');
+    updateKeyIndicator();
+    studio.renderText();
+    jinaCard.feedback(
+      'success',
+      '✓ Jina AI Reader credentials saved locally on this device.',
+    );
+  });
+
+  jinaCard.onTest(() => {
+    const key = jinaCard.keyValue();
+    if (!key) {
+      jinaCard.feedback('error', 'Enter your Jina AI API key before testing.');
+      return;
+    }
+    const cfg = readJinaForm(key);
+    void jinaCard.runTest(
+      'Probing Jina AI Reader (r.jina.ai) with your Bearer key…',
+      () => testJinaKey(cfg),
+      (res) => {
+        saveJinaConfig({ ...cfg, isValid: true });
+        updateKeyIndicator();
+        studio.renderText();
+        const tokTxt = res.tokens != null ? ` · ${fmt(res.tokens)} tokens` : '';
+        return `✓ ${res.message} (${res.latencyMs ?? 0}ms${tokTxt}).`;
+      },
+    );
+  });
+
+  jinaCard.onRemove(() => {
+    removeJinaConfig();
+    if (jinaCard.input) jinaCard.input.value = '';
+    jinaCard.setStatus('inactive');
+    updateKeyIndicator();
+    studio.renderText();
+    jinaCard.feedback('info', 'Jina AI Reader API key removed from browser storage.');
+  });
+
   // ------------------------------------------------------------------ Page-level controls
   btnClearAllKeys?.addEventListener('click', () => {
     if (confirm('Clear all stored API keys from this browser?')) {
@@ -451,6 +547,7 @@ export function createKeysView(studio: Studio) {
       syncCruxFormFromStorage();
       syncSeodataFormFromStorage();
       syncLighthouseFormFromStorage();
+      syncJinaFormFromStorage();
       updateKeyIndicator();
     }
   });
@@ -468,5 +565,6 @@ export function createKeysView(studio: Studio) {
     syncCruxFormFromStorage,
     syncSeodataFormFromStorage,
     syncLighthouseFormFromStorage,
+    syncJinaFormFromStorage,
   };
 }

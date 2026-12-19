@@ -7,6 +7,10 @@ html,
 body {
   margin: 0;
   padding: 0;
+  height: auto;
+  min-height: 100%;
+  overflow-x: clip;
+  overflow-y: auto;
   background: #141517;
   color: #ece8df;
 }
@@ -78,10 +82,10 @@ body {
   display: flex;
   flex-direction: row;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  min-height: 100vh;
+  height: auto;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
   background: var(--bg-base);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -200,7 +204,10 @@ body {
 #page-structure-studio .app-sidebar {
   width: 268px;
   min-width: 268px;
-  height: 100%;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  align-self: flex-start;
   background: var(--bg-sidebar);
   border-right: 1px solid var(--border-subtle);
   display: flex;
@@ -327,7 +334,7 @@ body {
 #page-structure-studio .app-main-wrap {
   flex: 1;
   min-width: 0;
-  min-height: 0;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
   background: var(--bg-base);
@@ -336,6 +343,9 @@ body {
 #page-structure-studio .app-header {
   height: 58px;
   min-height: 58px;
+  position: sticky;
+  top: 0;
+  z-index: 30;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-base);
   display: flex;
@@ -478,12 +488,11 @@ body {
    ========================================================================== */
 
 #page-structure-studio .workspace {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   position: relative;
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* ==========================================================================
@@ -491,10 +500,9 @@ body {
    ========================================================================== */
 
 #page-structure-studio .panel-analyze {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 40px 28px 60px;
+  flex: 1 0 auto;
+  overflow: visible;
+  padding: 40px 28px 72px;
   display: flex;
   justify-content: center;
   align-items: flex-start;
@@ -940,25 +948,25 @@ body {
    ========================================================================== */
 
 #page-structure-studio .panel-results {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  overflow: visible;
   display: flex;
   flex-direction: column;
-  padding: 20px 28px;
+  padding: 20px 28px 80px;
 }
 
 #page-structure-studio #results {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  overflow: visible;
 }
 
 #page-structure-studio .view-panel {
   display: none;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  overflow: visible;
 }
 
 #page-structure-studio .view-panel.on {
@@ -966,8 +974,8 @@ body {
 }
 
 #page-structure-studio #p-overview {
-  overflow-y: auto;
-  padding-right: 2px;
+  overflow: visible;
+  padding-right: 0;
 }
 
 #page-structure-studio .overview-grid-wrap {
@@ -1570,8 +1578,8 @@ body {
   display: grid;
   grid-template-columns: 1fr 305px;
   gap: 12px;
-  flex: 1;
-  min-height: 460px;
+  height: calc(100vh - 180px);
+  min-height: 480px;
 }
 
 #page-structure-studio #graph {
@@ -1958,8 +1966,9 @@ body {
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  overflow: auto;
-  flex: 1;
+  overflow-x: auto;
+  overflow-y: visible;
+  flex: 0 0 auto;
 }
 
 #page-structure-studio table {
@@ -2039,7 +2048,7 @@ body {
   overflow-wrap: anywhere;
   margin: 0;
   flex: 1;
-  overflow: auto;
+  overflow: visible;
   color: #ece8df;
 }
 
@@ -2102,18 +2111,17 @@ body {
 #page-structure-studio .jg-view-wrap {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  min-height: 0;
+  flex: 0 0 auto;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  overflow: hidden;
+  overflow: visible;
 }
 
 #page-structure-studio .jg-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+  flex: 0 0 auto;
+  overflow-x: auto;
+  overflow-y: visible;
   padding: 14px 16px;
 }
 
@@ -2501,8 +2509,8 @@ body {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 28px 32px;
-  flex: 1;
-  overflow-y: auto;
+  flex: 0 0 auto;
+  overflow: visible;
 }
 
 #page-structure-studio .report h2 {
@@ -2664,9 +2672,10 @@ body {
 
   #page-structure-studio .app-sidebar {
     position: fixed;
-    left: -250px;
+    left: -280px;
     top: 0;
     bottom: 0;
+    height: 100vh;
     transition: left 0.22s ease;
     box-shadow: 12px 0 40px rgba(0, 0, 0, 0.7);
   }
@@ -2710,6 +2719,8 @@ body {
 
   #page-structure-studio .graph-wrap {
     grid-template-columns: 1fr;
+    height: auto;
+    min-height: 0;
   }
 
   #page-structure-studio #graph {
@@ -2748,6 +2759,7 @@ body {
 
   #page-structure-studio .app-sidebar,
   #page-structure-studio .app-header,
+  #page-structure-studio .app-footer,
   #page-structure-studio .panel-analyze,
   #page-structure-studio .view-panel:not(#p-report),
   #page-structure-studio .rep-actions {
@@ -2929,11 +2941,10 @@ body {
 }
 
 #page-structure-studio .page-api-keys {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 1 0 auto;
+  overflow: visible;
   background: var(--bg-base);
-  padding: 24px 28px 48px;
+  padding: 24px 28px 80px;
   width: 100%;
 }
 
@@ -3585,9 +3596,8 @@ body {
 }
 
 #page-structure-studio .crux-report-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 0 0 auto;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -4106,13 +4116,12 @@ body {
 }
 
 #page-structure-studio .lh-report-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  flex: 0 0 auto;
+  overflow: visible;
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding-right: 4px;
+  padding-bottom: 24px;
 }
 
 #page-structure-studio .lh-stack-row {
@@ -4644,15 +4653,15 @@ body {
    ========================================================================== */
 
 #page-structure-studio #p-onpage {
-  overflow-y: auto;
-  padding-right: 4px;
+  overflow: visible;
+  padding-right: 0;
 }
 
 #page-structure-studio .onpage-wrap {
   display: flex;
   flex-direction: column;
   gap: 18px;
-  padding: 20px 24px 40px;
+  padding: 4px 0 16px;
   max-width: 1400px;
   width: 100%;
   box-sizing: border-box;
@@ -5558,4 +5567,336 @@ body {
   border-radius: 3px;
   padding: 0 2px;
   color: var(--text-primary);
+}
+
+/* ---------------- Jina AI Browser Toggle & Text Outline Mode ---------------- */
+#page-structure-studio .analyze-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+#page-structure-studio .jina-subbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+#page-structure-studio .jina-toolbar-row {
+  margin-bottom: 0;
+  flex-wrap: wrap;
+}
+
+#page-structure-studio .jina-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+#page-structure-studio .jina-sel-input {
+  flex: 1 1 200px;
+  min-width: 170px;
+  padding: 6px 10px;
+  font-size: 13.5px;
+}
+
+#page-structure-studio .jina-inline-check {
+  margin: 0;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+
+#page-structure-studio .jina-chunk-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: var(--text-secondary);
+}
+
+#page-structure-studio .jina-num-input {
+  width: 82px;
+  padding: 5px 8px;
+  font-size: 13.5px;
+}
+
+#page-structure-studio .jina-view-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#page-structure-studio .jina-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-surface);
+}
+
+#page-structure-studio .jina-meta-title {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-right: auto;
+}
+
+#page-structure-studio .jina-meta-chip {
+  font-size: 12.5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+#page-structure-studio .jina-notice-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+
+#page-structure-studio .jina-notice-bar.is-error {
+  border-color: rgba(226, 119, 90, 0.55);
+  background: rgba(226, 119, 90, 0.1);
+  color: var(--text-primary);
+}
+
+#page-structure-studio .jina-pre-out {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow: visible;
+}
+
+#page-structure-studio .jina-links-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 12px;
+}
+
+#page-structure-studio .jina-links-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-surface);
+  padding: 14px;
+}
+
+#page-structure-studio .jina-links-card h4 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+#page-structure-studio .jina-table-scroll {
+  overflow-x: auto;
+  overflow-y: visible;
+}
+
+#page-structure-studio .jina-summary-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+#page-structure-studio .jina-summary-table th,
+#page-structure-studio .jina-summary-table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  word-break: break-word;
+}
+
+#page-structure-studio .jina-summary-table th {
+  color: var(--text-tertiary);
+  font-weight: 600;
+}
+
+/* ---------------- Prism-style Readable Chunks (JSONL) Cards ---------------- */
+#page-structure-studio .jina-chunks-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+#page-structure-studio .jina-chunk-card {
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+#page-structure-studio .jina-chunk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+  padding: 10px 14px;
+  background: var(--bg-surface-2);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+#page-structure-studio .jina-chunk-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+#page-structure-studio .jina-chunk-badge {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(63, 179, 166, 0.16);
+  border: 1px solid rgba(63, 179, 166, 0.35);
+  color: #8fd6cb;
+  white-space: nowrap;
+}
+
+#page-structure-studio .jina-chunk-heading {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+#page-structure-studio .jina-chunk-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#page-structure-studio .prism-json-block {
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  line-height: 1.55;
+  background: #141517;
+  padding: 12px 0;
+  overflow: visible;
+}
+
+#page-structure-studio .prism-line {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  padding-right: 16px;
+}
+
+#page-structure-studio .prism-line:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+#page-structure-studio .prism-ln {
+  user-select: none;
+  text-align: right;
+  padding-right: 14px;
+  color: var(--text-dim);
+  border-right: 1px solid var(--border-subtle);
+  margin-right: 14px;
+}
+
+#page-structure-studio .prism-code {
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #ece8df;
+}
+
+#page-structure-studio .prism-tok-prop {
+  color: #7fd8cc;
+}
+
+#page-structure-studio .prism-tok-str {
+  color: #b5d27a;
+}
+
+#page-structure-studio .prism-tok-num {
+  color: #d0a035;
+}
+
+#page-structure-studio .prism-tok-bool {
+  color: #c784d6;
+}
+
+#page-structure-studio .prism-tok-null {
+  color: #e2775a;
+}
+
+#page-structure-studio .prism-tok-punct {
+  color: #a19d95;
+}
+
+/* ==========================================================================
+   Simple App Footer
+   ========================================================================== */
+
+#page-structure-studio .app-footer {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+  padding: 16px 28px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-base);
+  font-size: 14px;
+  color: var(--text-tertiary);
+}
+
+#page-structure-studio .app-footer-brand {
+  color: var(--text-secondary);
+}
+
+#page-structure-studio .app-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+#page-structure-studio .app-footer-links a {
+  color: var(--text-tertiary);
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+
+#page-structure-studio .app-footer-links a:hover {
+  color: var(--accent-text);
+}
+
+@media (max-width: 1024px) {
+  #page-structure-studio .app-footer {
+    padding: 14px 16px;
+  }
 }

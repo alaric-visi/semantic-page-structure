@@ -69,6 +69,9 @@ const server = http.createServer(async (req, res) => {
     'Content-Type',
     MIME_TYPES[ext] || 'application/octet-stream'
   );
+  if (ext === '.html') {
+    res.setHeader('Cache-Control', 'no-store');
+  }
   fs.createReadStream(filePath).pipe(res);
 });
 

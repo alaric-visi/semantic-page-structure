@@ -6,6 +6,8 @@ import {
   validateSafeUrl,
 } from './safe-fetch';
 import { handleCruxRequest } from './crux-handler';
+import { fetchJinaHtmlForAnalyze, handleJinaRequest } from './jina-handler';
+import type { JinaEngine } from './jina-service';
 import { jsonResponse, upstreamStatus } from './http-json';
 import {
   handleSeodataVolumeRequest,
@@ -42,7 +44,14 @@ export async function handleAnalyzeRequest(request: Request): Promise<Response> 
     );
   }
 
-  let payload: { url?: unknown; html?: unknown };
+  let payload: {
+    url?: unknown;
+    html?: unknown;
+    useJina?: unknown;
+    jinaApiKey?: unknown;
+    jinaEngine?: unknown;
+    jinaRemoveOverlay?: unknown;
+  };
   try {
     payload = JSON.parse(rawText || '{}');
   } catch {
@@ -51,6 +60,13 @@ export async function handleAnalyzeRequest(request: Request): Promise<Response> 
 
   let url = typeof payload.url === 'string' ? payload.url.trim() : '';
   const html = typeof payload.html === 'string' ? payload.html.trim() : '';
+  const useJina = Boolean(payload.useJina);
+  const jinaApiKey = typeof payload.jinaApiKey === 'string' ? payload.jinaApiKey.trim() : '';
+  const jinaEngine: JinaEngine =
+    payload.jinaEngine === 'browser' || payload.jinaEngine === 'direct'
+      ? payload.jinaEngine
+      : 'browser';
+  const jinaRemoveOverlay = Boolean(payload.jinaRemoveOverlay);
 
   url = withHttpsScheme(url);
 
@@ -64,6 +80,28 @@ export async function handleAnalyzeRequest(request: Request): Promise<Response> 
         { error: 'Provide a URL (or pasted HTML) to analyze.' },
         400
       );
+    }
+
+    if (useJina) {
+      if (!jinaApiKey) {
+        return jsonResponse(
+          { error: 'Connect your Jina AI Reader API key on the Integrations page to use the Jina browser engine.' },
+          400
+        );
+      }
+      const rendered = await fetchJinaHtmlForAnalyze(url, {
+        apiKey: jinaApiKey,
+        engine: jinaEngine,
+        removeOverlay: jinaRemoveOverlay,
+      });
+      const data = analyzeHtml(rendered.html, rendered.finalUrl);
+      data.requested_url = url;
+      data.http_status = 200;
+      if (data.onpage_source) {
+        data.onpage_source.kind = 'url';
+        data.onpage_source.label = `${rendered.finalUrl} (Jina Reader)`;
+      }
+      return jsonResponse(data, 200);
     }
 
     const fetched = await safeFetch(url);
@@ -342,6 +380,9 @@ export async function handleApiRequest(request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (url.pathname === '/api/crux') {
     return handleCruxRequest(request);
+  }
+  if (url.pathname === '/api/jina') {
+    return handleJinaRequest(request);
   }
   if (
     url.pathname === '/api/keywords/volume' ||

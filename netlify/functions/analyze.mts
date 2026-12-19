@@ -12,5 +12,6 @@ export const config: Config = {
     '/api/keywords/volume',
     '/api/volume',
     '/api/crux',
+    '/api/jina',
   ],
 };

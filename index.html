@@ -252,6 +252,14 @@
                   </p>
                   <textarea id="html" class="textarea-input mono" placeholder="<html>…</html>"></textarea>
                 </div>
+
+                <div class="analyze-options-row" id="analyzeJinaRow">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="useJinaAnalyzeCheck" />
+                    <span>Use <strong>Jina browser engine</strong> (renders JavaScript SPAs via <code>r.jina.ai</code>)</span>
+                  </label>
+                  <button type="button" class="btn-link-subtle" id="analyzeJinaSetupLink">Connect Jina Key &nearr;</button>
+                </div>
               </form>
 
               <div class="loading-row" id="loading">
@@ -438,12 +446,13 @@
               </div>
             </section>
 
-            <!-- VIEW 4: PLAIN-TEXT / JSON OUTLINE -->
+            <!-- VIEW 4: PLAIN-TEXT / JSON / JINA MARKDOWN OUTLINE -->
             <section class="view-panel" id="p-text">
               <div class="toolbar">
                 <div class="seg" id="textFormatSeg" role="group" aria-label="Outline Output Format">
                   <button type="button" data-v="text" class="on">Plain Text</button>
                   <button type="button" data-v="json">JSON</button>
+                  <button type="button" data-v="jina">Jina Markdown</button>
                 </div>
                 <span class="muted small" id="textFormatHint">Topical outline ready to paste into a brief, spec or pipeline.</span>
                 <span class="spacer"></span>
@@ -467,6 +476,47 @@
                   <button type="button" class="btn btn-xs" id="jgOpenDepth">2 levels</button>
                 </div>
               </div>
+
+              <div class="jina-subbar" id="jinaSubToolbar" hidden>
+                <div class="toolbar jina-toolbar-row">
+                  <div class="seg" id="jinaWrapperSeg" role="group" aria-label="Jina Reader Output View">
+                    <button type="button" data-v="raw" class="on">Markdown</button>
+                    <button type="button" data-v="frontmatter">Frontmatter</button>
+                    <button type="button" data-v="document">&lt;document&gt; XML</button>
+                    <button type="button" data-v="chunks">Chunks (JSONL)</button>
+                    <button type="button" data-v="links">Links &amp; Images</button>
+                  </div>
+                  <span class="spacer"></span>
+                  <select id="jinaRunEngineSel" class="select-input select-compact" aria-label="Jina Reader Engine">
+                    <option value="auto">Engine: Auto</option>
+                    <option value="browser">Engine: Browser (JS)</option>
+                    <option value="direct">Engine: Direct</option>
+                  </select>
+                  <button type="button" class="btn btn-xs btn-primary-action" id="jinaFetchBtn">Fetch via Jina</button>
+                  <button type="button" class="btn btn-xs" id="jinaDemoBtn" title="Load offline sample output without API request">Sample Output</button>
+                </div>
+                <div class="jina-filter-row">
+                  <input type="text" id="jinaTargetSelInput" class="text-input jina-sel-input font-mono" placeholder="Keep CSS selector (e.g. main, article)" aria-label="Keep CSS selector" />
+                  <input type="text" id="jinaRemoveSelInput" class="text-input jina-sel-input font-mono" placeholder="Remove CSS selector (e.g. nav, .ads)" aria-label="Remove CSS selector" />
+                  <label class="checkbox-label jina-inline-check">
+                    <input type="checkbox" id="jinaStripOverlayInput" />
+                    <span>Strip overlays</span>
+                  </label>
+                  <label class="jina-chunk-label" id="jinaChunkTokensLabel" hidden>
+                    <span>Chunk tokens</span>
+                    <input type="number" id="jinaChunkTokensInput" class="text-input jina-num-input font-mono" min="100" max="4000" step="50" value="350" />
+                  </label>
+                </div>
+              </div>
+
+              <div class="jina-view-wrap" id="jinaWrap" hidden>
+                <div class="jina-meta-bar" id="jinaMetaBar" hidden></div>
+                <div class="jina-notice-bar" id="jinaNoticeBar" hidden></div>
+                <pre id="jinaPreOut" class="jina-pre-out" hidden></pre>
+                <div class="jina-chunks-wrap" id="jinaChunksWrap" hidden></div>
+                <div class="jina-links-wrap" id="jinaLinksWrap" hidden></div>
+              </div>
+
               <pre id="textOut"></pre>
               <div class="jg-view-wrap" id="jsonGridWrap" hidden>
                 <div class="jg-scroll">
@@ -1051,6 +1101,131 @@
                 </form>
               </article>
 
+              <!-- JINA AI READER API -->
+              <article class="api-card api-card-active" id="card-jina-api">
+                <div class="api-card-header">
+                  <div class="api-provider-brand">
+                    <div class="api-card-icon bing-icon" aria-hidden="true">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+                      </svg>
+                    </div>
+                    <div>
+                      <h2 class="api-provider-name">Jina AI Reader API</h2>
+                      <span class="api-provider-capability">LLM-Ready Markdown, Chunks &amp; Browser Fetch (r.jina.ai)</span>
+                    </div>
+                  </div>
+                  <div class="api-card-status" id="jinaCardStatus">
+                    <span class="status-dot dot-inactive"></span>
+                    <span class="status-label">Not configured</span>
+                  </div>
+                </div>
+
+                <p class="api-card-desc">
+                  Extracts clean Markdown, retrieval chunks, links/images summaries and headless-rendered DOM from live URLs or pasted HTML using <code>r.jina.ai</code>.
+                </p>
+
+                <form class="api-card-form" id="formJinaKey">
+                  <div class="form-group">
+                    <label for="jinaApiKeyInput" class="form-label">
+                      <span>Jina AI API Key (Bearer token)</span>
+                      <a href="https://jina.ai/" target="_blank" rel="noopener noreferrer" class="link-external">Get Jina Key &nearr;</a>
+                    </label>
+                    <div class="input-with-tools">
+                      <input
+                        type="password"
+                        id="jinaApiKeyInput"
+                        class="text-input font-mono"
+                        placeholder="jina_…"
+                        autocomplete="off"
+                        spellcheck="false"
+                      />
+                      <button type="button" class="btn-input-icon" id="btnToggleJinaKeyVis" title="Show / hide key">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>
+                        </svg>
+                      </button>
+                      <button type="button" class="btn-input-icon" id="btnClearJinaKeyInput" title="Clear input">
+                        &times;
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="jinaEngineSelect" class="form-label">Default Reader Engine</label>
+                      <select id="jinaEngineSelect" class="select-input">
+                        <option value="auto" selected>Auto (Recommended)</option>
+                        <option value="browser">Browser (Headless JS Rendering)</option>
+                        <option value="direct">Direct HTTP (Fast Static Fetch)</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="jinaFormatSelect" class="form-label">Default Return Format</label>
+                      <select id="jinaFormatSelect" class="select-input">
+                        <option value="markdown" selected>Markdown</option>
+                        <option value="text">Plain Text</option>
+                        <option value="html">Rendered HTML</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="jinaRetainImagesSelect" class="form-label">Retain Images</label>
+                      <select id="jinaRetainImagesSelect" class="select-input">
+                        <option value="all" selected>All images</option>
+                        <option value="alt">Alt text only</option>
+                        <option value="none">No images</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="jinaLinkStyleSelect" class="form-label">Markdown Link Style</label>
+                      <select id="jinaLinkStyleSelect" class="select-input">
+                        <option value="inline" selected>Inline [text](url)</option>
+                        <option value="referenced">Referenced footer links</option>
+                        <option value="none">Plain text (strip URLs)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="jinaRemoveOverlayCheck" />
+                      <span>Strip cookie banners &amp; modal overlays (<code>X-Remove-Overlay</code>)</span>
+                    </label>
+                  </div>
+
+                  <div class="form-group-checkbox">
+                    <label class="checkbox-label">
+                      <input type="checkbox" id="jinaAnalyzeFallbackCheck" />
+                      <span>Default to Jina browser engine when scanning URLs on New Analysis</span>
+                    </label>
+                  </div>
+
+                  <div class="api-card-citation-notice">
+                    <span class="tag-bing">SSRF &amp; Citation</span>
+                    <span>Requests route through our stateless <code>/api/jina</code> proxy with SSRF host checks and are attributed to <b>Source: Jina AI Reader API (r.jina.ai)</b>.</span>
+                  </div>
+
+                  <div class="api-card-actions">
+                    <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveJinaKey">
+                      Save Settings
+                    </button>
+                    <button type="button" class="btn btn-sm" id="btnTestJinaKey">
+                      Test Connection
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveJinaKey">
+                      Clear Config
+                    </button>
+                  </div>
+
+                  <div class="api-test-feedback" id="jinaTestFeedback" hidden></div>
+                </form>
+              </article>
+
               <!-- OPENAI -->
               <article class="api-card api-card-disabled">
                 <div class="api-card-header">
@@ -1144,6 +1319,14 @@
           </div>
         </section>
       </main>
+
+      <footer class="app-footer">
+        <span class="app-footer-brand">Semantic Page Structure Studio</span>
+        <nav class="app-footer-links" aria-label="Footer navigation">
+          <a href="https://github.com/alaric-visi/semantic-page-structure" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="https://mikehiggins.me.uk" target="_blank" rel="noopener noreferrer">mikehiggins.me.uk</a>
+        </nav>
+      </footer>
     </div>
 
     <div id="tip" role="tooltip"></div>

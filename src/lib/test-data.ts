@@ -1,6 +1,7 @@
 import type { AnalysisResult, OnPageScrapeSource } from './types';
 import type { CruxApiResponse } from './crux-service';
 import type { LighthouseReportResponse } from './lighthouse-service';
+import { JINA_CITATION, type JinaExtractResult } from './jina-service';
 
 /**
  * Rich, self-contained synthetic page analysis fixture for local frontend
@@ -2884,4 +2885,67 @@ export function getTestLighthouseData(presetId = 'wordpress'): LighthouseReportR
   }
 
   return JSON.parse(JSON.stringify(TEST_LIGHTHOUSE_DATA)) as LighthouseReportResponse;
+}
+
+export function getTestJinaData(url = TEST_ANALYSIS_DATA.url): JinaExtractResult {
+  const md = [
+    '# Technical SEO Architecture: Crawlability, Heading Structure & Core Web Vitals',
+    '',
+    'Search engines evaluate pages as structured semantic trees rather than flat bags of words. Clean HTML hierarchy, predictable internal linking and verified Core Web Vitals help crawlers extract entities efficiently.',
+    '',
+    '## 1. Heading Hierarchy & Semantic Clarity',
+    '',
+    'Maintain one descriptive `H1` element matching the primary search intent, followed by non-skipping `H2` and `H3` section boundaries. Each subheading should introduce concise supporting copy so passage-ranking signals stay unambiguous.',
+    '',
+    '- Audit heading depth regularly via [Google Search Central Documentation](https://developers.google.com/search/docs/appearance/structured-data).',
+    '- Correlate on-page terms with [Chrome UX Report (CrUX) field data](https://developer.chrome.com/docs/crux/).',
+    '',
+    '## 2. Crawl Budget & Renderability',
+    '',
+    'Large sites waste crawl capacity on parameterised filter URLs, duplicate canonicals and client-rendered JavaScript shells. Pre-rendering critical content or serving clean semantic HTML ensures deterministic indexing.',
+    '',
+    '![Crawl budget vs render budget comparison](https://example.co.uk/assets/crawl-waterfall-diagram.png)',
+    '',
+    '## 3. Core Web Vitals & Field Speed',
+    '',
+    'Prioritise server TTFB, preloaded hero imagery for **Largest Contentful Paint (LCP)** and main-thread task splitting for **Interaction to Next Paint (INP)**. Avoid late-loading layout shifts above the fold so **CLS** remains below `0.1`.',
+    '',
+    '![Core Web Vitals field targets chart](https://example.co.uk/assets/core-web-vitals-chart.webp)',
+  ].join('\n');
+
+  return {
+    ok: true,
+    url,
+    title: 'Technical SEO Architecture: Crawlability, Heading Structure & Core Web Vitals',
+    description:
+      'Practical guide to semantic HTML heading hierarchy, crawl efficiency and field Core Web Vitals.',
+    content: md,
+    format: 'markdown',
+    engine: 'browser',
+    tokens: 245,
+    links: [
+      {
+        text: 'Google Search Central Documentation',
+        url: 'https://developers.google.com/search/docs/appearance/structured-data',
+      },
+      {
+        text: 'Chrome UX Report (CrUX) field data',
+        url: 'https://developer.chrome.com/docs/crux/',
+      },
+    ],
+    images: [
+      {
+        alt: 'Crawl budget vs render budget comparison',
+        url: 'https://example.co.uk/assets/crawl-waterfall-diagram.png',
+      },
+      {
+        alt: 'Core Web Vitals field targets chart',
+        url: 'https://example.co.uk/assets/core-web-vitals-chart.webp',
+      },
+    ],
+    fetchedAt: '2026-12-14T02:45:00.000Z',
+    latencyMs: 420,
+    citation: JINA_CITATION,
+    isMock: true,
+  };
 }
