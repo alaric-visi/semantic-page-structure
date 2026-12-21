@@ -13,7 +13,10 @@ export type JinaWrapperMode =
   | 'frontmatter'
   | 'document'
   | 'chunks'
-  | 'links';
+  | 'links'
+  | 'prompt'
+  | 'compare'
+  | 'batch';
 
 export interface JinaRequestOptions {
   returnFormat?: JinaReturnFormat;

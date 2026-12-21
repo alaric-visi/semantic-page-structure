@@ -17,6 +17,9 @@ export const API_ROUTES = [
   '/api/volume',
   '/api/crux',
   '/api/jina',
+  '/api/jina-search',
+  '/api/jina-classify',
+  '/api/llm',
 ] as const;
 
 export const MAX_REQUEST_BYTES = 2 * 1024 * 1024; // 2 MB

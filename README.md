@@ -2,7 +2,7 @@
 
 An open-source, client-first technical SEO intelligence workspace that reverse-engineers on-page topical authority, heading hierarchy, semantic keyword distribution, real-user Core Web Vitals and Lighthouse diagnostics.
 
-Built for technical SEOs, content architects and search engineers, this application parses live URLs or pasted HTML, strips document boilerplate, reconstructs the nested heading tree, evaluates candidate phrases across on-page placement zones, clusters entities and correlates structural findings with live **Microsoft Bing**, **seodata.dev**, **Google Chrome UX Report (CrUX)**, **Google Lighthouse** (complete with all **15 official Lighthouse Stack Packs**) and **Jina AI Reader (`r.jina.ai`)** telemetry.
+Built for technical SEOs, content architects and search engineers, this application parses live URLs or pasted HTML, strips document boilerplate, reconstructs the nested heading tree, evaluates candidate phrases across on-page placement zones, clusters entities and correlates structural findings with live **Microsoft Bing**, **seodata.dev**, **Google Chrome UX Report (CrUX)**, **Google Lighthouse** (complete with all **15 official Lighthouse Stack Packs**), **Jina AI** (`r.jina.ai` Reader, `s.jina.ai` LLM Search and `api.jina.ai` Classifier / Embeddings) and bring-your-own-key **AI Models** (**Claude**, **OpenAI**, **DeepSeek** and **Kimi**).
 
 ![Semantic Page Structure Studio Overview Dashboard](./docs/screenshots/01-overview-dashboard.png)
 
@@ -21,9 +21,11 @@ Built for technical SEOs, content architects and search engineers, this applicat
   - [7. Chrome UX Report (CrUX) Field Performance](#7-chrome-ux-report-crux-field-performance)
   - [8. Google Lighthouse Audit Report](#8-google-lighthouse-audit-report)
   - [9. Official Lighthouse Stack Packs and Multi-Build Presets](#9-official-lighthouse-stack-packs-and-multi-build-presets)
-  - [10. Text Outline, Raw JSON, JSON Grid View and Jina Markdown](#10-text-outline-raw-json-json-grid-view-and-jina-markdown)
+  - [10. Text Outline, Raw JSON, JSON Grid View and Jina Fetch Studio](#10-text-outline-raw-json-json-grid-view-and-jina-fetch-studio)
   - [11. Written Audit Report (with CrUX and Lighthouse Findings)](#11-written-audit-report-with-crux-and-lighthouse-findings)
-  - [12. Client-Side API Key Integrations](#12-client-side-api-key-integrations)
+  - [12. Research: Standalone LLM Search](#12-research-standalone-llm-search)
+  - [13. Research: Standalone Intent Classifier](#13-research-standalone-intent-classifier)
+  - [14. Client-Side API Key Integrations](#14-client-side-api-key-integrations)
 - [System Architecture](#system-architecture)
   - [1. DOM Sanitisation and Boilerplate Stripping](#1-dom-sanitisation-and-boilerplate-stripping)
   - [2. Heading Hierarchy and Section Tree Reconstruction](#2-heading-hierarchy-and-section-tree-reconstruction)
@@ -69,7 +71,7 @@ Instead of treating content semantics and Core Web Vitals in separate tools, **S
 
 ## Interface and Usability Tour
 
-The interface uses an obsidian workspace with a fixed `268px` navigation sidebar (`MANAGE` controls pinned above `WORKSPACE` analytical panels), native OS system typography set at a standard `16px` reading size across paragraphs and sidebar navigation (`18px` to `32px` headings, monospace reserved strictly for codeblocks and JSON inspectors) and clean, footer-free content panels.
+The interface uses an obsidian workspace with a sticky `268px` navigation sidebar (`MANAGE` controls pinned above `WORKSPACE` analytical panels and standalone `RESEARCH` tools), native OS system typography set at a standard `16px` reading size across paragraphs and sidebar navigation (`18px` to `32px` headings, monospace reserved strictly for codeblocks and JSON inspectors) and clean, full-height scrollable content panels.
 
 ### 1. Page Analysis Input, Instant Samples and Offline Test Fixtures
 
@@ -156,14 +158,21 @@ Integrated directly from [`GoogleChrome/lighthouse-stack-packs`](https://github.
 
 ![Lighthouse Entities and Active Stack Packs Panel](./docs/screenshots/11-lighthouse-stack-packs.png)
 
-### 10. Text Outline, Raw JSON, JSON Grid View and Jina Markdown
+### 10. Text Outline, Raw JSON, JSON Grid View and Jina Fetch Studio
 
 Switch to **Text Outline** to inspect and export the analysed document across three top-level modes:
 - **Plain Text**: Indented ASCII topic cluster and heading tree ready for briefs or engineering tickets.
 - **Raw JSON & JSON Grid View**: Syntax-highlighted payload synced with any fetched Bing or `seodata.dev` volume data, plus an interactive table/card explorer powered by [`alaric-visi/json-grid-view`](https://github.com/alaric-visi/json-grid-view) (`src/lib/json-grid.ts`) with content-aware column sizing, live search, copyable `JS Path` / `JSONPath` / `jq` paths and formula-safe CSV export.
-- **Jina Markdown (`r.jina.ai`)**: Adapted from [`alaric-visi/jina-ai-fetch-website`](https://github.com/alaric-visi/jina-ai-fetch-website) (`src/lib/jina-service.ts`), extracting clean LLM-ready **Markdown**, YAML **Frontmatter**, **`<document>` XML**, readable syntax-highlighted **Chunks (JSONL)** cards (with line numbers, token/character counters, adjustable chunk budget and per-card copy) and **Links & Images** summary tables. Supports CSS keep/remove selectors, overlay stripping, engine selection (`Auto`, `Browser (JS)` or `Direct`), format-aware downloads (`.md`, `.xml`, `.jsonl` or `.json`) and an offline **Sample Output** fixture.
+- **Jina Markdown (`r.jina.ai`)**: Adapted from [`alaric-visi/jina-ai-fetch-website`](https://github.com/alaric-visi/jina-ai-fetch-website) (`src/lib/jina-service.ts`, `src/lib/fetch-studio-helpers.ts` and `src/lib/llm-service.ts`) and initialised automatically when a **New Analysis** crawl completes with a Jina AI key connected. Includes:
+  - **Formats and Chunking**: Clean **Markdown**, YAML **Frontmatter**, **`<document>` XML**, readable syntax-highlighted **Chunks (JSONL)** cards (with line numbers, token/character counters, adjustable chunk budget and per-card copy) and **Links & Images** summary tables.
+  - **Multi-LLM Prompt Composer (`Prompt` tab)**: Run built-in templates (`Summarise`, `Extract key facts`, `Q&A flashcards`, `Translate`, `Ask a question` and `Custom`) with `{{title}}`, `{{url}}`, `{{question}}` and `{{language}}` variables, configurable document/instruction ordering, `<document>` XML wrapping, exact token counting (Claude and Kimi), reasoning trace display and offline demo execution.
+  - **Snapshot Comparison (`Compare` tab)**: Computes Myers line and word diffs against the previous fetch snapshot with collapsible unchanged context rows.
+  - **Batch Extraction (`Batch` tab)**: Parses sitemap XML (`<loc>`) or plain URL lists (up to `100` URLs), fetches with concurrency `2` and exports combined `<document>` Markdown or a stored UTF-8 `.zip` archive.
+  - **Quality Diagnostics and Reader Controls**: Surfaces automated warnings for bot walls, low content yield (`< 80` words) and navigation-heavy extractions (`> 55%` link text) with one-click retry actions, live in-document find highlighting and collapsible advanced options (`Wait-for CSS selector`, `Timeout`, `Images`, `Links`, `Max tokens` and `Skip cache`).
 
 ![Text Outline JSON Grid View](./docs/screenshots/09-json-grid-view.png)
+
+![Text Outline Jina Fetch Studio](./docs/screenshots/18-jina-fetch-studio.png)
 
 ![Text Outline Jina Markdown Chunks (JSONL) View](./docs/screenshots/14-jina-markdown-chunks.png)
 
@@ -173,13 +182,31 @@ The **Audit Report** tab compiles a printable and Markdown-exportable diagnostic
 
 ![Written Audit Report](./docs/screenshots/07-audit-report.png)
 
-### 12. Client-Side API Key Integrations
+### 12. Research: Standalone LLM Search
 
-Under **Integrations** (accessible from the sidebar or top header pill), users save credentials exclusively inside browser `localStorage` (`ps_api_keys_v1`) for **Microsoft Bing Search API**, **seodata.dev API**, **Google CrUX API**, **Google Lighthouse API** (including optional reuse of a saved CrUX Google key or anonymous PageSpeed Insights execution) and **Jina AI Reader API (`r.jina.ai`)** with Bearer auth, engine/format defaults, image and link style controls, overlay stripping and an optional **New Analysis** browser-engine toggle for JS-rendered SPAs. No secrets ever touch the repository or server logs.
+Under **RESEARCH → LLM Search** (adapted from [`alaric-visi/jina-ai-llm-search`](https://github.com/alaric-visi/jina-ai-llm-search)), technical SEOs can run standalone web research without scanning a single URL first:
+- **Live Web Search and Direct URL Reading**: Queries `https://s.jina.ai` with optional `site:` domain filters, quick mode (`no-content`) and cache bypass, or reads any pasted public URL directly via `https://r.jina.ai` with SSRF protection.
+- **Source Curation and Token-Budgeted Output Builder**: Toggle individual sources on or off, strip repetitive boilerplate (preserving fenced code blocks), jump directly to **New Analysis** for any result URL and compile outputs as **Markdown**, **XML Tags** or **JSON** (complete with **Raw JSON** and interactive **JSON Grid View**).
+- **Offline Test Fixtures and History**: Ships with three offline research fixtures (`Core Web Vitals & INP`, `Model Context Protocol (MCP)` and `Technical SEO & AI Search`) plus local search history (`ps_llm_search_history_v1`).
+
+![Research LLM Search](./docs/screenshots/16-llm-search-research.png)
+
+### 13. Research: Standalone Intent Classifier
+
+Under **RESEARCH → Intent Classifier** (adapted from [`alaric-visi/jina-ai-classifier`](https://github.com/alaric-visi/jina-ai-classifier)), users run zero-shot text classification on discrete SEO texts such as titles, meta descriptions, headings, keywords and SERP snippets:
+- **One-Click Workspace Seeding**: Populate inputs directly from the active workspace (**Title, Meta & H1**, **Page Headings (H1–H3)**, **Extracted Keywords** or **LLM Search Results**), paste line/TSV text or import CSV/TSV/JSON files (up to `5,000` rows).
+- **Dual Scoring Engines and SEO Presets**: Choose between Jina's managed Classifier API (`/v1/classify`) and Embeddings + Cosine Softmax (`/v1/embeddings`) across `jina-embeddings-v3`, `jina-embeddings-v4`, `jina-embeddings-v5-text-small` and `jina-embeddings-v5-text-nano`. Ships with three offline SEO presets with custom label descriptions (**Search Intent (4-way)**, **Content Funnel Stage** and **SERP / Page Type**).
+- **Analytics, Evaluation and Code Export**: Inspect results across **Items** (ranked probability bars, runner-up lead and threshold flags), **Heatmap**, **Distribution** (clear winners, close calls and confused runner-up pairs), **Table**, **JSON** (Raw JSON and JSON Grid View), **Evaluate** (Accuracy, Macro F1 and Confusion Matrix) and **Code** (`cURL`, `Python` and `JavaScript` snippets), with CSV and JSON exports.
+
+![Research Intent Classifier](./docs/screenshots/17-intent-classifier.png)
+
+### 14. Client-Side API Key Integrations
+
+Under **Integrations** (accessible from the sidebar or top header pill), users save credentials exclusively inside browser `localStorage` (`ps_api_keys_v1`) for **Microsoft Bing Search API**, **seodata.dev API**, **Google CrUX API**, **Google Lighthouse API** (including optional reuse of a saved CrUX Google key or anonymous PageSpeed Insights execution), **Jina AI API** (one shared Bearer key powering Reader `r.jina.ai`, LLM Search `s.jina.ai` and Intent Classifier `api.jina.ai`) and a single **AI Model API** card allowing selection of **Claude (Anthropic)**, **OpenAI**, **DeepSeek** or **Kimi (Moonshot)** alongside its model list for the Text Outline Prompt Composer. No secrets ever touch the repository or server logs.
 
 ![API Keys and External Integrations](./docs/screenshots/05-api-keys-integrations.png)
 
-![Jina AI Reader API Connector Card](./docs/screenshots/15-jina-api-connector.png)
+![Jina AI API Connector Card](./docs/screenshots/15-jina-api-connector.png)
 
 ---
 
@@ -200,9 +227,9 @@ The application combines a modular TypeScript analysis engine, lightweight Node/
           │  • /api/page-structure/analyze    │  │ pagespeedonline/v5       │
           │  • /api/keywords/volume           │  │ (Lighthouse + LHR JSON)  │
           │  • /api/crux                      │  └──────────────┬───────────┘
-          └─────┬───────────────┬────────────┘                 │
-                │               │                              ▼
-                ▼               ▼                  ┌──────────────────────────┐
+          │  • /api/jina & /api/jina-search   │                 │
+          │  • /api/jina-classify & /api/llm  │                 ▼
+          └─────┬───────────────┬────────────┘   ┌──────────────────────────┐
         [Safe Fetch + DNS]  [Bing / seodata /      │ Stack Packs Engine       │
         [parse5 Sanitiser]   CrUX v1 & History]    │ • lhr.stackPacks         │
         [Scoring & Graph]                          │ • LHR Asset Heuristics   │
@@ -277,7 +304,8 @@ Runtime requests for third-party APIs that require server-side CORS brokering ro
 - **Microsoft Bing (`src/lib/api-handler.ts`, `src/lib/bing-service.ts`)**: Proxies `GetKeywordStats` or Azure Cognitive Services with mandatory `Source: Microsoft Bing API` attribution.
 - **seodata.dev (`src/lib/seodata-handler.ts`, `src/lib/seodata-service.ts`)**: Dispatches country-targeted requests to `api.seodata.dev/v1/keyword` with Bearer auth or optional anonymous free tier, tagged `Source: seodata.dev API`.
 - **Google CrUX (`src/lib/crux-handler.ts`, `src/lib/crux-service.ts`)**: Queries 28-day field records and 40-week historical timeseries, omitting `form_factors` automatically when filtered to a single form factor and returning `canFallbackToOrigin: true` on URL `404` responses.
-- **Jina AI Reader (`/api/jina`, `src/lib/jina-handler.ts`, `src/lib/jina-service.ts`)**: Runs `validateSafeUrl()` SSRF checks on target URLs before forwarding to `https://r.jina.ai/`, supports pasted `{ html }` extraction and `useJina` headless browser rendering inside `/api/page-structure/analyze`, packs Markdown into RAG-ready JSONL chunks (`packChunks()`) and keeps `Content-Security-Policy` free of third-party Reader hosts.
+- **Jina AI Reader, Search and Classifier (`/api/jina`, `/api/jina-search` and `/api/jina-classify`)**: Runs `validateSafeUrl()` SSRF checks before forwarding to `r.jina.ai` or `s.jina.ai`, chunks batch classification into `64`-item requests against `api.jina.ai/v1/classify` and `api.jina.ai/v1/embeddings` and keeps `Content-Security-Policy` free of third-party hosts.
+- **Multi-LLM Proxy (`/api/llm`, `src/lib/llm-handler.ts`, `src/lib/llm-service.ts`)**: Proxies prompt execution, key tests and exact token counts to **Claude**, **OpenAI**, **DeepSeek** and **Kimi** statelessly using the user's browser-stored API key.
 
 ### 9. Client-Side JSON Grid Engine
 
@@ -416,14 +444,15 @@ You can build and test the complete UI without external network requests or API 
 1. Click **Instant Sample HTML** on the homepage to parse built-in sample HTML alongside automatic CrUX and Lighthouse sample telemetry, or click **Load Test Data** in the sidebar to hydrate all panels immediately from [`src/lib/test-data.ts`](./src/lib/test-data.ts).
 2. Append query parameters for instant repeatable navigation during frontend work:
    - `?test=1` opens directly into **Overview**.
-   - `&nav=onpage`, `graph`, `data`, `ux`, `lighthouse`, `text`, `report` or `keys` jumps directly to that view.
+   - `&nav=onpage`, `graph`, `data`, `ux`, `lighthouse`, `text`, `report`, `research`, `classifier` or `keys` jumps directly to that view.
+   - `?nav=research&demo=1` opens **RESEARCH → LLM Search** with offline test data loaded; `?nav=classifier&demo=1` opens **RESEARCH → Intent Classifier** with the Search Intent demo preset loaded.
    - `&mode=structure&layout=tree&cooc=1&labels=1` preconfigures the Knowledge Graph.
    - `&lhBuild=wordpress-rocket` (or `nextjs-react`, `angular`, `drupal-nitropack`, `magento`, `nuxt`, `wix`) loads that specific Stack Pack site build fixture; combine with `&lhFilter=diagnostics` to jump straight into a Lighthouse tab.
    - `&textFormat=json&jsonView=grid` opens **Text Outline** directly in **JSON Grid View**; `&textFormat=jina` opens **Jina Markdown** directly with offline sample output.
 
 ### Running the Test Suite
 
-16 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), Jina Reader header building, chunk packing, formatting and SSRF protection (`jina.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
+19 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), Jina Reader header building, chunk packing, formatting and SSRF protection (`jina.test.ts`), Jina LLM Search (`jina-search.test.ts`), Jina Fetch Studio Myers diffs, ZIP archiving, quality checks and LLM prompt composition (`fetch-studio.test.ts`), Jina Intent Classifier scoring, evaluation and batch validation (`jina-classifier.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
 
 ```bash
 npm test
@@ -457,7 +486,8 @@ PORT=8765 npm start
 - **Heading Alignment and Content Gap Audits**: Pinpoint broad `H2` and `H3` headings undermined by thin or off-topic copy.
 - **Stack-Aware Speed Remediation**: Translate generic Lighthouse opportunities into concrete WordPress, WP Rocket, Next.js, React, Angular, Drupal, NitroPack, Magento or Nuxt fixes.
 - **Content Pruning and Cannibalisation Review**: Compare entity focus and primary/secondary topic distribution across competing pages.
-- **Brief Engineering and Stakeholder Reporting**: Export plain-text outlines, lossless JSON Grid tables, Markdown diagnostics and print-ready PDF audit reports combining semantic structure, search volume, CrUX and Lighthouse data.
+- **Brief Engineering and Stakeholder Reporting**: Export plain-text outlines, lossless JSON Grid tables, Markdown diagnostics, LLM prompts, batch `.zip` archives and print-ready PDF audit reports combining semantic structure, search volume, CrUX and Lighthouse data.
+- **Standalone SERP Research and Zero-Shot Intent Classification**: Run token-budgeted web research in **LLM Search** and classify titles, meta descriptions, headings, keywords or SERP snippets across search intent and funnel stages in **Intent Classifier**.
 
 ---
 

@@ -16,6 +16,11 @@ import type {
 import type { OnPageAnalysisResult } from '../lib/onpage-keyword-service';
 import { getCruxConfig, getJinaConfig, getLighthouseConfig } from '../lib/api-keys';
 import type { JinaExtractResult, JinaWrapperMode } from '../lib/jina-service';
+import type {
+  LlmPromptPreset,
+  LlmSearchFormat,
+  LlmSearchResult,
+} from '../lib/jina-search-service';
 import { escHtml } from '../lib/html';
 import {
   type CruxApiResponse,
@@ -131,6 +136,23 @@ export type StudioState = {
   onPageCompareLoading: boolean;
   onPageCompareError: string | null;
   onPageCompareGapTerm: string | null;
+  llmSearchQuery: string;
+  llmSearchSites: string;
+  llmSearchNoCache: boolean;
+  llmSearchNoContent: boolean;
+  llmSearchLoading: boolean;
+  llmSearchError: string | null;
+  llmSearchResult: LlmSearchResult | null;
+  llmSearchTab: 'sources' | 'output';
+  llmSearchFormat: LlmSearchFormat;
+  llmSearchJsonViewMode: 'raw' | 'grid';
+  llmSearchCleanup: boolean;
+  llmSearchDemote: boolean;
+  llmSearchPerSourceCap: number;
+  llmSearchBudget: number;
+  llmSearchPromptPreset: LlmPromptPreset;
+  llmSearchFind: string;
+  llmSearchExpandedId: string | null;
 };
 
 export type NavRoute =
@@ -143,6 +165,8 @@ export type NavRoute =
   | 'report'
   | 'ux'
   | 'lighthouse'
+  | 'research'
+  | 'classifier'
   | 'keys';
 
 export const NAV_TITLES: Record<NavRoute, string> = {
@@ -155,6 +179,8 @@ export const NAV_TITLES: Record<NavRoute, string> = {
   report: 'Audit Report',
   ux: 'UX Report (CrUX)',
   lighthouse: 'Lighthouse Audit',
+  research: 'LLM Search',
+  classifier: 'Intent Classifier',
   keys: 'Integrations',
 };
 
@@ -175,6 +201,7 @@ export interface StudioHooks {
   triggerFetchSeodataVolume(silent?: boolean): Promise<void>;
   // text-view
   renderText(): void;
+  fetchJinaForCurrentPage?(silent?: boolean): Promise<void>;
   // crux-view
   runCruxAnalysis(overrideScope?: CruxScope): Promise<void>;
   renderCruxReport(): void;
@@ -198,6 +225,12 @@ export interface StudioHooks {
   // onpage-view
   renderOnPage(): void;
   resetOnPageForPage(result: AnalysisResult): void;
+  // research-view
+  renderResearch(): void;
+  loadFixture(fixtureId: string): void;
+  // classifier-view
+  renderClassifier(): void;
+  loadClassifierPreset(presetId: string): void;
   // shell (main.ts)
   setActiveNav(route: NavRoute): void;
   showErr(message: string): void;
@@ -281,6 +314,23 @@ export function createInitialState(): StudioState {
     onPageCompareLoading: false,
     onPageCompareError: null,
     onPageCompareGapTerm: null,
+    llmSearchQuery: '',
+    llmSearchSites: '',
+    llmSearchNoCache: false,
+    llmSearchNoContent: false,
+    llmSearchLoading: false,
+    llmSearchError: null,
+    llmSearchResult: null,
+    llmSearchTab: 'sources',
+    llmSearchFormat: 'markdown',
+    llmSearchJsonViewMode: 'raw',
+    llmSearchCleanup: true,
+    llmSearchDemote: true,
+    llmSearchPerSourceCap: 2000,
+    llmSearchBudget: 32000,
+    llmSearchPromptPreset: 'citations',
+    llmSearchFind: '',
+    llmSearchExpandedId: null,
   };
 }
 

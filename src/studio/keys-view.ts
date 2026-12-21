@@ -14,6 +14,9 @@ import {
   getJinaConfig,
   saveJinaConfig,
   removeJinaConfig,
+  getLlmConfig,
+  saveLlmConfig,
+  removeLlmConfig,
   clearAllApiKeys,
   type BingApiConfig,
   type CruxApiConfig,
@@ -21,6 +24,12 @@ import {
   type LighthouseApiConfig,
   type JinaApiConfig,
 } from '../lib/api-keys';
+import {
+  LLM_PROVIDER_IDS,
+  LLM_PROVIDERS,
+  testLlmProviderKey,
+  type LlmProviderId,
+} from '../lib/llm-service';
 import { testBingKey } from '../lib/bing-service';
 import { testSeodataKey } from '../lib/seodata-service';
 import {
@@ -65,7 +74,8 @@ export function createKeysView(studio: Studio) {
     const hasSeodata = Boolean(seodata);
     const hasLh = Boolean(effectiveLhKey);
     const hasJina = Boolean(jina?.key);
-    const hasKey = hasBing || hasCrux || hasSeodata || hasLh || hasJina;
+    const activeLlm = LLM_PROVIDER_IDS.filter((id) => Boolean(getLlmConfig(id)?.key));
+    const hasKey = hasBing || hasCrux || hasSeodata || hasLh || hasJina || activeLlm.length > 0;
 
     headerKeyDot?.classList.toggle('dot-active', hasKey);
     sidebarKeyDot?.classList.toggle('dot-active', hasKey);
@@ -76,6 +86,7 @@ export function createKeysView(studio: Studio) {
     if (hasCrux) activeShort.push('CrUX');
     if (lh?.key?.trim()) activeShort.push('Lighthouse');
     if (hasJina) activeShort.push('Jina');
+    for (const id of activeLlm) activeShort.push(LLM_PROVIDERS[id].shortName);
 
     if (headerKeyBadge) {
       headerKeyBadge.textContent =
@@ -99,6 +110,7 @@ export function createKeysView(studio: Studio) {
     if (hasCrux) activeNames.push('Google CrUX API');
     if (hasLh) activeNames.push('Google Lighthouse API');
     if (hasJina) activeNames.push('Jina AI Reader API');
+    for (const id of activeLlm) activeNames.push(LLM_PROVIDERS[id].name);
     headerKeyDot?.setAttribute(
       'title',
       activeNames.length ? activeNames.join(' · ') : 'No API keys set'
@@ -539,6 +551,126 @@ export function createKeysView(studio: Studio) {
     jinaCard.feedback('info', 'Jina AI Reader API key removed from browser storage.');
   });
 
+  // ------------------------------------------------------------------ Single AI Model (LLM) card
+  const llmProviderSel = $<HTMLSelectElement>('#llmProviderSel');
+  const llmModelSel = $<HTMLSelectElement>('#llmModelSel');
+  const llmApiKeyInput = $<HTMLInputElement>('#llmApiKeyInput');
+  const llmKeyToggleBtn = $<HTMLButtonElement>('#llmKeyToggleBtn');
+  const llmDocsLink = $<HTMLAnchorElement>('#llmDocsLink');
+  const llmCardStatus = $('#llm-card-status');
+  const llmFeedback = $('#llmFeedback');
+  const btnSaveLlm = $<HTMLButtonElement>('#btnSaveLlm');
+  const btnTestLlm = $<HTMLButtonElement>('#btnTestLlm');
+  const btnRemoveLlm = $<HTMLButtonElement>('#btnRemoveLlm');
+
+  function setLlmFeedback(kind: 'ok' | 'error' | 'info', msg: string): void {
+    if (!llmFeedback) return;
+    llmFeedback.hidden = false;
+    llmFeedback.className = `api-feedback feedback-${kind}`;
+    llmFeedback.textContent = msg;
+  }
+
+  function populateLlmModels(id: LlmProviderId, selectedModel?: string): void {
+    if (!llmModelSel) return;
+    const spec = LLM_PROVIDERS[id];
+    const target = selectedModel || spec.defaultModel;
+    llmModelSel.innerHTML = spec.models
+      .map(
+        (m) =>
+          `<option value="${m.id}"${target === m.id ? ' selected' : ''}>${m.label}${m.reasoning ? ' (Reasoning)' : ''}</option>`
+      )
+      .join('');
+    if (llmApiKeyInput) llmApiKeyInput.placeholder = spec.placeholder;
+    if (llmDocsLink) {
+      llmDocsLink.href = spec.docsUrl;
+      llmDocsLink.textContent = spec.endpointHost;
+    }
+  }
+
+  function syncLlmCardFromStorage(preferredProvider?: LlmProviderId): void {
+    const providerId: LlmProviderId =
+      preferredProvider ||
+      LLM_PROVIDER_IDS.find((id) => Boolean(getLlmConfig(id)?.key)) ||
+      (llmProviderSel?.value as LlmProviderId) ||
+      'claude';
+    const saved = getLlmConfig(providerId);
+    if (llmProviderSel) llmProviderSel.value = providerId;
+    populateLlmModels(providerId, saved?.model);
+    if (llmApiKeyInput) llmApiKeyInput.value = saved?.key || '';
+    const active = Boolean(saved?.key);
+    if (llmCardStatus) {
+      llmCardStatus.className = `status-badge ${active ? 'badge-connected' : 'badge-inactive'}`;
+      llmCardStatus.textContent = active ? `${LLM_PROVIDERS[providerId].shortName} Connected` : 'Not set';
+    }
+  }
+
+  llmProviderSel?.addEventListener('change', () => {
+    const id = (llmProviderSel.value as LlmProviderId) || 'claude';
+    if (llmFeedback) llmFeedback.hidden = true;
+    syncLlmCardFromStorage(id);
+  });
+
+  llmKeyToggleBtn?.addEventListener('click', () => {
+    if (!llmApiKeyInput) return;
+    llmApiKeyInput.type = llmApiKeyInput.type === 'password' ? 'text' : 'password';
+  });
+
+  btnSaveLlm?.addEventListener('click', () => {
+    const id = (llmProviderSel?.value as LlmProviderId) || 'claude';
+    const key = (llmApiKeyInput?.value || '').trim();
+    const model = llmModelSel?.value || LLM_PROVIDERS[id].defaultModel;
+    if (!key) {
+      setLlmFeedback('error', `Enter your ${LLM_PROVIDERS[id].name} API key before saving.`);
+      return;
+    }
+    // Keep one active AI model provider configured to match the single data card
+    for (const other of LLM_PROVIDER_IDS) {
+      if (other !== id) removeLlmConfig(other);
+    }
+    saveLlmConfig(id, { key, model });
+    syncLlmCardFromStorage(id);
+    setLlmFeedback('ok', `Saved ${LLM_PROVIDERS[id].name} (${model}).`);
+    updateKeyIndicator();
+    studio.renderText();
+  });
+
+  btnTestLlm?.addEventListener('click', async () => {
+    const id = (llmProviderSel?.value as LlmProviderId) || 'claude';
+    const key = (llmApiKeyInput?.value || '').trim();
+    const model = llmModelSel?.value || LLM_PROVIDERS[id].defaultModel;
+    if (!key) {
+      setLlmFeedback('error', `Enter your ${LLM_PROVIDERS[id].name} API key before testing.`);
+      return;
+    }
+    btnTestLlm.disabled = true;
+    setLlmFeedback('info', `Testing ${LLM_PROVIDERS[id].name} (${model})…`);
+    const res = await testLlmProviderKey({ provider: id, apiKey: key, model });
+    btnTestLlm.disabled = false;
+    if (res.ok) {
+      for (const other of LLM_PROVIDER_IDS) {
+        if (other !== id) removeLlmConfig(other);
+      }
+      saveLlmConfig(id, { key, model, isValid: true });
+      syncLlmCardFromStorage(id);
+      setLlmFeedback('ok', `✓ ${res.message} (${res.latencyMs ?? 0}ms)`);
+      updateKeyIndicator();
+      studio.renderText();
+    } else {
+      setLlmFeedback('error', res.message);
+    }
+  });
+
+  btnRemoveLlm?.addEventListener('click', () => {
+    const id = (llmProviderSel?.value as LlmProviderId) || 'claude';
+    removeLlmConfig(id);
+    syncLlmCardFromStorage(id);
+    setLlmFeedback('info', `${LLM_PROVIDERS[id].name} API key removed.`);
+    updateKeyIndicator();
+    studio.renderText();
+  });
+
+  syncLlmCardFromStorage();
+
   // ------------------------------------------------------------------ Page-level controls
   btnClearAllKeys?.addEventListener('click', () => {
     if (confirm('Clear all stored API keys from this browser?')) {
@@ -548,6 +680,7 @@ export function createKeysView(studio: Studio) {
       syncSeodataFormFromStorage();
       syncLighthouseFormFromStorage();
       syncJinaFormFromStorage();
+      syncLlmCardFromStorage('claude');
       updateKeyIndicator();
     }
   });

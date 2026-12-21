@@ -7,6 +7,9 @@ import {
 } from './safe-fetch';
 import { handleCruxRequest } from './crux-handler';
 import { fetchJinaHtmlForAnalyze, handleJinaRequest } from './jina-handler';
+import { handleJinaSearchRequest } from './jina-search-handler';
+import { handleJinaClassifyRequest } from './jina-classifier-handler';
+import { handleLlmRequest } from './llm-handler';
 import type { JinaEngine } from './jina-service';
 import { jsonResponse, upstreamStatus } from './http-json';
 import {
@@ -383,6 +386,15 @@ export async function handleApiRequest(request: Request): Promise<Response> {
   }
   if (url.pathname === '/api/jina') {
     return handleJinaRequest(request);
+  }
+  if (url.pathname === '/api/jina-search') {
+    return handleJinaSearchRequest(request);
+  }
+  if (url.pathname === '/api/jina-classify') {
+    return handleJinaClassifyRequest(request);
+  }
+  if (url.pathname === '/api/llm') {
+    return handleLlmRequest(request);
   }
   if (
     url.pathname === '/api/keywords/volume' ||

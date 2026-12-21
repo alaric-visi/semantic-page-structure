@@ -53,12 +53,23 @@ export interface JinaApiConfig {
   lastError?: string;
 }
 
+import type { LlmProviderId } from './llm-service';
+
+export interface LlmApiConfig {
+  key: string;
+  model: string;
+  lastTested?: string;
+  isValid?: boolean;
+  lastError?: string;
+}
+
 export interface StoredApiKeys {
   bing?: BingApiConfig;
   crux?: CruxApiConfig;
   seodata?: SeodataApiConfig;
   lighthouse?: LighthouseApiConfig;
   jina?: JinaApiConfig;
+  llm?: Partial<Record<LlmProviderId, LlmApiConfig>>;
   google?: { key: string };
   openai?: { key: string };
 }
@@ -181,6 +192,38 @@ const jina = providerStore(
 export const getJinaConfig = jina.get;
 export const saveJinaConfig = jina.save;
 export const removeJinaConfig = jina.remove;
+
+export function getLlmConfig(provider: LlmProviderId): LlmApiConfig | null {
+  const cfg = getStoredApiKeys().llm?.[provider];
+  return cfg && cfg.key?.trim() ? cfg : null;
+}
+
+export function saveLlmConfig(
+  provider: LlmProviderId,
+  patch: Partial<LlmApiConfig> & { model: string }
+): StoredApiKeys {
+  const current = getStoredApiKeys();
+  const existing = current.llm?.[provider] ?? { key: '', model: patch.model };
+  current.llm = {
+    ...(current.llm ?? {}),
+    [provider]: {
+      ...existing,
+      ...patch,
+      key: (patch.key ?? existing.key).trim(),
+    },
+  };
+  saveStoredApiKeys(current);
+  return current;
+}
+
+export function removeLlmConfig(provider: LlmProviderId): StoredApiKeys {
+  const current = getStoredApiKeys();
+  if (current.llm) {
+    delete current.llm[provider];
+    saveStoredApiKeys(current);
+  }
+  return current;
+}
 
 export function clearAllApiKeys(): void {
   if (typeof window === 'undefined' || !window.localStorage) return;

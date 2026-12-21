@@ -13,5 +13,8 @@ export const config: Config = {
     '/api/volume',
     '/api/crux',
     '/api/jina',
+    '/api/jina-search',
+    '/api/jina-classify',
+    '/api/llm',
   ],
 };

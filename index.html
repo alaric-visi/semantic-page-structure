@@ -166,6 +166,27 @@
             </button>
           </nav>
         </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">RESEARCH</div>
+          <nav class="nav-list" aria-label="Research tools">
+            <button type="button" class="nav-item" data-nav="research" id="nav-research">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"/>
+                <path d="M21 21l-4.35-4.35"/>
+                <path d="M8 11h6M11 8v6"/>
+              </svg>
+              <span>LLM Search</span>
+            </button>
+            <button type="button" class="nav-item" data-nav="classifier" id="nav-classifier">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M4 6h16M4 12h10M4 18h14"/>
+                <circle cx="18" cy="12" r="2.5"/>
+              </svg>
+              <span>Intent Classifier</span>
+            </button>
+          </nav>
+        </div>
       </div>
     </aside>
 
@@ -485,6 +506,9 @@
                     <button type="button" data-v="document">&lt;document&gt; XML</button>
                     <button type="button" data-v="chunks">Chunks (JSONL)</button>
                     <button type="button" data-v="links">Links &amp; Images</button>
+                    <button type="button" data-v="prompt">Prompt</button>
+                    <button type="button" data-v="compare">Compare</button>
+                    <button type="button" data-v="batch">Batch</button>
                   </div>
                   <span class="spacer"></span>
                   <select id="jinaRunEngineSel" class="select-input select-compact" aria-label="Jina Reader Engine">
@@ -498,6 +522,7 @@
                 <div class="jina-filter-row">
                   <input type="text" id="jinaTargetSelInput" class="text-input jina-sel-input font-mono" placeholder="Keep CSS selector (e.g. main, article)" aria-label="Keep CSS selector" />
                   <input type="text" id="jinaRemoveSelInput" class="text-input jina-sel-input font-mono" placeholder="Remove CSS selector (e.g. nav, .ads)" aria-label="Remove CSS selector" />
+                  <input type="search" id="jinaFindInput" class="text-input jina-sel-input" placeholder="Find in Jina output…" aria-label="Find in Jina output" />
                   <label class="checkbox-label jina-inline-check">
                     <input type="checkbox" id="jinaStripOverlayInput" />
                     <span>Strip overlays</span>
@@ -507,14 +532,52 @@
                     <input type="number" id="jinaChunkTokensInput" class="text-input jina-num-input font-mono" min="100" max="4000" step="50" value="350" />
                   </label>
                 </div>
+                <details class="jina-adv-details">
+                  <summary class="jina-adv-summary">Advanced Reader Options (Wait selector, Timeout, Images, Links, Max tokens, Cache)</summary>
+                  <div class="jina-adv-grid">
+                    <input type="text" id="jinaWaitSelInput" class="text-input jina-sel-input font-mono" placeholder="Wait-for CSS selector" aria-label="Wait-for CSS selector" />
+                    <label class="jina-chunk-label">
+                      <span>Timeout (s)</span>
+                      <input type="number" id="jinaTimeoutInput" class="text-input jina-num-input font-mono" min="1" max="180" value="20" />
+                    </label>
+                    <label class="jina-chunk-label">
+                      <span>Images</span>
+                      <select id="jinaRetainImagesSel" class="select-input select-compact">
+                        <option value="all">All</option>
+                        <option value="alt">Alt text</option>
+                        <option value="none">None</option>
+                      </select>
+                    </label>
+                    <label class="jina-chunk-label">
+                      <span>Links</span>
+                      <select id="jinaLinkStyleSel" class="select-input select-compact">
+                        <option value="inline">Inline</option>
+                        <option value="referenced">Referenced</option>
+                        <option value="none">None</option>
+                      </select>
+                    </label>
+                    <label class="jina-chunk-label">
+                      <span>Max tokens</span>
+                      <input type="number" id="jinaMaxTokensInput" class="text-input jina-num-input font-mono" min="0" step="500" value="0" title="0 = unlimited" />
+                    </label>
+                    <label class="checkbox-label jina-inline-check">
+                      <input type="checkbox" id="jinaNoCacheInput" />
+                      <span>Skip cache</span>
+                    </label>
+                  </div>
+                </details>
               </div>
 
               <div class="jina-view-wrap" id="jinaWrap" hidden>
                 <div class="jina-meta-bar" id="jinaMetaBar" hidden></div>
+                <div class="jina-quality-bar" id="jinaQualityBar" hidden></div>
                 <div class="jina-notice-bar" id="jinaNoticeBar" hidden></div>
                 <pre id="jinaPreOut" class="jina-pre-out" hidden></pre>
                 <div class="jina-chunks-wrap" id="jinaChunksWrap" hidden></div>
                 <div class="jina-links-wrap" id="jinaLinksWrap" hidden></div>
+                <div class="jina-prompt-wrap" id="jinaPromptWrap" hidden></div>
+                <div class="jina-compare-wrap" id="jinaCompareWrap" hidden></div>
+                <div class="jina-batch-wrap" id="jinaBatchWrap" hidden></div>
               </div>
 
               <pre id="textOut"></pre>
@@ -634,6 +697,16 @@
               <div id="lhReportContainer" class="lh-report-scroll"></div>
             </section>
           </div>
+        </section>
+
+        <!-- STANDALONE RESEARCH VIEW: LLM SEARCH (s.jina.ai / r.jina.ai) -->
+        <section class="page-research" id="page-research" hidden>
+          <div id="research-content"></div>
+        </section>
+
+        <!-- STANDALONE RESEARCH VIEW: INTENT CLASSIFIER (api.jina.ai) -->
+        <section class="page-research" id="page-classifier" hidden>
+          <div id="classifier-content"></div>
         </section>
 
         <!-- VIEW 6: INTEGRATIONS / API KEYS PAGE -->
@@ -1111,8 +1184,8 @@
                       </svg>
                     </div>
                     <div>
-                      <h2 class="api-provider-name">Jina AI Reader API</h2>
-                      <span class="api-provider-capability">LLM-Ready Markdown, Chunks &amp; Browser Fetch (r.jina.ai)</span>
+                      <h2 class="api-provider-name">Jina AI API (Reader, Search &amp; Classifier)</h2>
+                      <span class="api-provider-capability">Reader (r.jina.ai), LLM Search (s.jina.ai) &amp; Classifier (api.jina.ai)</span>
                     </div>
                   </div>
                   <div class="api-card-status" id="jinaCardStatus">
@@ -1122,14 +1195,14 @@
                 </div>
 
                 <p class="api-card-desc">
-                  Extracts clean Markdown, retrieval chunks, links/images summaries and headless-rendered DOM from live URLs or pasted HTML using <code>r.jina.ai</code>.
+                  Powers <strong>Text Outline &rarr; Jina Markdown</strong> (<code>r.jina.ai</code>), <strong>Research &rarr; LLM Search</strong> (<code>s.jina.ai</code>) and <strong>Research &rarr; Intent Classifier</strong> (<code>api.jina.ai</code>) with a single Jina AI Bearer key.
                 </p>
 
                 <form class="api-card-form" id="formJinaKey">
                   <div class="form-group">
                     <label for="jinaApiKeyInput" class="form-label">
                       <span>Jina AI API Key (Bearer token)</span>
-                      <a href="https://jina.ai/" target="_blank" rel="noopener noreferrer" class="link-external">Get Jina Key &nearr;</a>
+                      <a href="https://jina.ai/api-dashboard" target="_blank" rel="noopener noreferrer" class="link-external">Get Jina Key &nearr;</a>
                     </label>
                     <div class="input-with-tools">
                       <input
@@ -1226,8 +1299,8 @@
                 </form>
               </article>
 
-              <!-- OPENAI -->
-              <article class="api-card api-card-disabled">
+              <!-- AI MODEL (LLM) -->
+              <article class="api-card api-card-active" id="card-ai-model">
                 <div class="api-card-header">
                   <div class="api-provider-brand">
                     <div class="api-card-icon openai-icon" aria-hidden="true">
@@ -1236,21 +1309,48 @@
                       </svg>
                     </div>
                     <div>
-                      <h2 class="api-provider-name">OpenAI API</h2>
-                      <span class="api-provider-capability">Semantic Intent &amp; Content Gap Analysis</span>
+                      <h2 class="api-provider-name">AI Model API</h2>
+                      <span class="api-provider-capability">Claude · OpenAI · DeepSeek · Kimi</span>
                     </div>
                   </div>
                   <div class="api-card-status">
-                    <span class="status-badge badge-upcoming">Coming soon</span>
+                    <span class="status-badge badge-inactive" id="llm-card-status">Not set</span>
                   </div>
                 </div>
                 <p class="api-card-desc">
-                  Embeddings-driven search intent classification, automatic cluster labelling and automated content brief generation.
+                  Powers the Text Outline <strong>Prompt Composer &amp; Runner</strong> and token counting. Choose a provider and model below; keys stay in your browser and proxy statelessly via <code>/api/llm</code>.
                 </p>
-                <div class="form-group disabled-group">
-                  <label class="form-label">OpenAI API Key (sk-…)</label>
-                  <input type="password" class="text-input font-mono" placeholder="sk-proj-… (Coming in next release)" disabled />
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label class="form-label" for="llmProviderSel">Provider</label>
+                    <select id="llmProviderSel" class="select-input">
+                      <option value="claude">Claude (Anthropic)</option>
+                      <option value="openai">OpenAI</option>
+                      <option value="deepseek">DeepSeek</option>
+                      <option value="kimi">Kimi (Moonshot)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label class="form-label" for="llmModelSel">Model</label>
+                    <select id="llmModelSel" class="select-input"></select>
+                  </div>
                 </div>
+                <div class="form-group">
+                  <label class="form-label" for="llmApiKeyInput">API Key</label>
+                  <div class="input-with-toggle">
+                    <input type="password" id="llmApiKeyInput" class="text-input font-mono" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+                    <button type="button" class="btn-icon-toggle" id="llmKeyToggleBtn" title="Show/hide key" aria-label="Show or hide AI model API key">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </button>
+                  </div>
+                  <span class="field-help muted small">Get your key from <a href="https://console.anthropic.com/settings/keys" id="llmDocsLink" target="_blank" rel="noopener noreferrer" class="link-external">api.anthropic.com</a>.</span>
+                </div>
+                <div class="api-card-actions">
+                  <button type="button" class="btn btn-sm btn-primary-action" id="btnSaveLlm">Save</button>
+                  <button type="button" class="btn btn-sm" id="btnTestLlm">Test Key</button>
+                  <button type="button" class="btn btn-sm btn-danger-subtle" id="btnRemoveLlm">Remove</button>
+                </div>
+                <div class="api-feedback" id="llmFeedback" hidden></div>
               </article>
 
               <!-- GOOGLE SEARCH CONSOLE -->

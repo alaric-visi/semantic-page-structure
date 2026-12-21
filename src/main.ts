@@ -27,6 +27,8 @@ import { createDetailView } from './studio/detail-view';
 import { createGraphView } from './studio/graph-view';
 import { createOverviewView } from './studio/overview-view';
 import { createOnPageView } from './studio/onpage-view';
+import { createResearchView } from './studio/research-view';
+import { createClassifierView } from './studio/classifier-view';
 import { createKeysView } from './studio/keys-view';
 import { SAMPLE_HTML, SAMPLE_URL } from './studio/sample-page';
 import { isHttpUrl } from './lib/url';
@@ -57,6 +59,8 @@ function initStudio(): void {
 
   const panelInputEl = $('#panel-input');
   const panelOutputEl = $('#panel-output');
+  const pageResearch = $('#page-research');
+  const pageClassifier = $('#page-classifier');
   const pageApiKeys = $('#page-api-keys');
   const topbarTitleEl = $('#topbar-title');
   const btnMobileMenu = $<HTMLButtonElement>('#btn-mobile-menu');
@@ -87,7 +91,9 @@ function initStudio(): void {
     if (
       !state.data &&
       target !== 'analyze' &&
-      target !== 'keys'
+      target !== 'keys' &&
+      target !== 'research' &&
+      target !== 'classifier'
     ) {
       target = 'analyze';
     }
@@ -101,6 +107,8 @@ function initStudio(): void {
     if (target === 'keys') {
       rootEl!.setAttribute('data-active-page', 'keys');
       pageApiKeys?.removeAttribute('hidden');
+      pageResearch?.setAttribute('hidden', '');
+      pageClassifier?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
       studio.syncBingFormFromStorage();
@@ -111,9 +119,33 @@ function initStudio(): void {
       if (window.location.hash !== '#api-keys') {
         window.location.hash = 'api-keys';
       }
+    } else if (target === 'research') {
+      rootEl!.setAttribute('data-active-page', 'research');
+      pageApiKeys?.setAttribute('hidden', '');
+      pageResearch?.removeAttribute('hidden');
+      pageClassifier?.setAttribute('hidden', '');
+      if (panelInputEl) panelInputEl.hidden = true;
+      if (panelOutputEl) panelOutputEl.hidden = true;
+      if (window.location.hash === '#api-keys') {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      studio.renderResearch();
+    } else if (target === 'classifier') {
+      rootEl!.setAttribute('data-active-page', 'classifier');
+      pageApiKeys?.setAttribute('hidden', '');
+      pageResearch?.setAttribute('hidden', '');
+      pageClassifier?.removeAttribute('hidden');
+      if (panelInputEl) panelInputEl.hidden = true;
+      if (panelOutputEl) panelOutputEl.hidden = true;
+      if (window.location.hash === '#api-keys') {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
+      studio.renderClassifier();
     } else {
       rootEl!.removeAttribute('data-active-page');
       pageApiKeys?.setAttribute('hidden', '');
+      pageResearch?.setAttribute('hidden', '');
+      pageClassifier?.setAttribute('hidden', '');
       if (window.location.hash === '#api-keys') {
         history.replaceState(
           null,
@@ -615,6 +647,17 @@ function initStudio(): void {
         studio.runLighthouseAudit();
       }, 650);
     }
+
+    const jina = getJinaConfig();
+    if (
+      !skipAutoFetch &&
+      jina?.key &&
+      isHttpUrl(d.url)
+    ) {
+      setTimeout(() => {
+        void studio.fetchJinaForCurrentPage?.(true);
+      }, 500);
+    }
   }
 
   // ------------------------------------------------------------------ Result views
@@ -622,6 +665,8 @@ function initStudio(): void {
   // and start-up work run in the same order. Each view lives in src/studio/.
   attachHooks(studio, createOverviewView(studio));
   attachHooks(studio, createOnPageView(studio));
+  attachHooks(studio, createResearchView(studio));
+  attachHooks(studio, createClassifierView(studio));
   attachHooks(studio, createGraphView(studio));
   attachHooks(studio, createDetailView(studio));
   attachHooks(studio, createTableView(studio));
@@ -698,6 +743,12 @@ function initStudio(): void {
     });
   } else {
     const navParam = params.get('nav') as NavRoute | null;
+    if (navParam === 'research' && params.get('demo') === '1') {
+      studio.loadFixture('cwv-inp');
+    }
+    if (navParam === 'classifier' && params.get('demo') === '1') {
+      studio.loadClassifierPreset('search-intent');
+    }
     if (navParam) {
       setActiveNav(navParam);
     }
