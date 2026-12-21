@@ -4,8 +4,9 @@ An open-source, client-first technical SEO intelligence workspace that reverse-e
 
 Built for technical SEOs, content architects and search engineers, this application parses live URLs or pasted HTML, strips document boilerplate, reconstructs the nested heading tree, evaluates candidate phrases across on-page placement zones, clusters entities and correlates structural findings with live **Microsoft Bing**, **seodata.dev**, **Google Chrome UX Report (CrUX)**, **Google Lighthouse** (complete with all **15 official Lighthouse Stack Packs**), **Jina AI** (`r.jina.ai` Reader, `s.jina.ai` LLM Search and `api.jina.ai` Classifier / Embeddings) and bring-your-own-key **AI Models** (**Claude**, **OpenAI**, **DeepSeek** and **Kimi**).
 
-![Semantic Page Structure Studio Overview Dashboard](./docs/screenshots/01-overview-dashboard.png)
 [GitDiagram](https://gitdiagram.com/alaric-visi/semantic-page-structure)
+
+![Semantic Page Structure Studio Overview Dashboard](./docs/screenshots/01-overview-dashboard.png)
 
 ---
 
