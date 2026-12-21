@@ -56,6 +56,11 @@
           </span>
           <span class="brand-name">PageStructure</span>
         </button>
+        <button type="button" class="btn-sidebar-collapse" id="btn-sidebar-collapse" aria-label="Collapse sidebar" title="Collapse sidebar">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/><polyline points="15 9 12 12 15 15"/>
+          </svg>
+        </button>
       </div>
 
       <div class="sidebar-scroll">
@@ -187,6 +192,19 @@
             </button>
           </nav>
         </div>
+
+        <div class="nav-group">
+          <div class="nav-group-label">WRITING</div>
+          <nav class="nav-list" aria-label="Writing tools">
+            <button type="button" class="nav-item" data-nav="editor" id="nav-editor">
+              <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path d="M12 20h9"/>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/>
+              </svg>
+              <span>Markdown Editor</span>
+            </button>
+          </nav>
+        </div>
       </div>
     </aside>
 
@@ -195,9 +213,9 @@
       <!-- Minimal Top Bar -->
       <header class="app-header">
         <div class="header-left">
-          <button type="button" class="btn-mobile-menu" id="btn-mobile-menu" aria-label="Toggle navigation" aria-expanded="false">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+          <button type="button" class="btn-sidebar-toggle" id="btn-mobile-menu" aria-label="Toggle left menu" aria-expanded="true" title="Toggle left menu (⌘\ / Ctrl+\)">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>
             </svg>
           </button>
           <div class="topbar-breadcrumb" id="topbar-breadcrumb">
@@ -707,6 +725,11 @@
         <!-- STANDALONE RESEARCH VIEW: INTENT CLASSIFIER (api.jina.ai) -->
         <section class="page-research" id="page-classifier" hidden>
           <div id="classifier-content"></div>
+        </section>
+
+        <!-- STANDALONE WRITING VIEW: MARKDOWN EDITOR -->
+        <section class="page-editor" id="page-editor" hidden>
+          <div id="editor-content"></div>
         </section>
 
         <!-- STANDALONE PAGE: METHODOLOGY -->

@@ -6,6 +6,13 @@
 [functions]
   node_bundler = "esbuild"
 
+# Serve index.html for all tool URLs (/overview, /research/llm-search, /methodology, etc.).
+# Static assets in dist/ and /api/* Netlify Functions take precedence automatically.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
 # Keep in sync with src/lib/security-headers.ts (checked by security-headers.test.ts).
 [[headers]]
   for = "/*"

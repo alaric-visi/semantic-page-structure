@@ -167,6 +167,7 @@ export type NavRoute =
   | 'lighthouse'
   | 'research'
   | 'classifier'
+  | 'editor'
   | 'methodology'
   | 'keys';
 
@@ -182,6 +183,7 @@ export const NAV_TITLES: Record<NavRoute, string> = {
   lighthouse: 'Lighthouse Audit',
   research: 'LLM Search',
   classifier: 'Intent Classifier',
+  editor: 'Markdown Editor',
   methodology: 'Methodology',
   keys: 'Integrations',
 };
@@ -233,8 +235,10 @@ export interface StudioHooks {
   // classifier-view
   renderClassifier(): void;
   loadClassifierPreset(presetId: string): void;
+  // markdown-editor-view
+  renderMarkdownEditor(): void;
   // shell (main.ts)
-  setActiveNav(route: NavRoute): void;
+  setActiveNav(route: NavRoute, opts?: { replace?: boolean; skipHistory?: boolean }): void;
   showErr(message: string): void;
 }
 

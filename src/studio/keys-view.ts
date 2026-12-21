@@ -685,10 +685,6 @@ export function createKeysView(studio: Studio) {
     }
   });
 
-  // Check URL hash on startup for direct link to API keys page
-  if (window.location.hash === '#api-keys') {
-    openApiKeysPage();
-  }
   updateKeyIndicator();
 
   return {

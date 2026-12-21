@@ -25,7 +25,8 @@ Built for technical SEOs, content architects and search engineers, this applicat
   - [11. Written Audit Report (with CrUX and Lighthouse Findings)](#11-written-audit-report-with-crux-and-lighthouse-findings)
   - [12. Research: Standalone LLM Search](#12-research-standalone-llm-search)
   - [13. Research: Standalone Intent Classifier](#13-research-standalone-intent-classifier)
-  - [14. Client-Side API Key Integrations](#14-client-side-api-key-integrations)
+  - [14. Writing: Standalone Markdown Editor](#14-writing-standalone-markdown-editor)
+  - [15. Client-Side API Key Integrations](#15-client-side-api-key-integrations)
 - [System Architecture](#system-architecture)
   - [1. DOM Sanitisation and Boilerplate Stripping](#1-dom-sanitisation-and-boilerplate-stripping)
   - [2. Heading Hierarchy and Section Tree Reconstruction](#2-heading-hierarchy-and-section-tree-reconstruction)
@@ -71,7 +72,7 @@ Instead of treating content semantics and Core Web Vitals in separate tools, **S
 
 ## Interface and Usability Tour
 
-The interface uses an obsidian workspace with a sticky `268px` navigation sidebar (`MANAGE` controls pinned above `WORKSPACE` analytical panels and standalone `RESEARCH` tools), native OS system typography set at a standard `16px` reading size across paragraphs and sidebar navigation (`18px` to `32px` headings, monospace reserved strictly for codeblocks and JSON inspectors) and clean, full-height scrollable content panels.
+The interface uses an obsidian workspace with a collapsible sticky `268px` navigation sidebar (toggleable via the header/sidebar buttons or `⌘\` / `Ctrl+\`, organising `MANAGE`, `WORKSPACE`, `RESEARCH` and `WRITING` tools, each with its own clean path URL), native OS system typography set at a standard `16px` reading size across paragraphs and sidebar navigation (`18px` to `32px` headings, monospace reserved strictly for codeblocks and JSON inspectors) and clean, full-width scrollable content panels.
 
 ### 1. Page Analysis Input, Instant Samples and Offline Test Fixtures
 
@@ -200,7 +201,17 @@ Under **RESEARCH → Intent Classifier** (adapted from [`alaric-visi/jina-ai-cla
 
 ![Research Intent Classifier](./docs/screenshots/17-intent-classifier.png)
 
-### 14. Client-Side API Key Integrations
+### 14. Writing: Standalone Markdown Editor
+
+Under **WRITING → Markdown Editor** (`/writing/markdown-editor`, adapted from [`alaric-visi/markdown-text-editor`](https://github.com/alaric-visi/markdown-text-editor)), users can draft, clean and convert GitHub Flavored Markdown completely client-side with zero API keys required:
+- **Split-Pane Editor and Live GFM Preview**: Edit in `Split`, `Editor` or `Preview` layouts with a formatting toolbar (`H1`–`H3`, bold, italic, strike, code, code blocks, quotes, lists, task lists, links and tables), **Find & Replace**, live document telemetry (words, characters, headings, reading time at `238` WPM and approximate tokens) and a clickable **Document Outline** panel (with one-click `+ Show Outline` reopen).
+- **Local Library, Snapshots and File Importers**: Manage multiple documents in `localStorage` (`ps_md_library_v1`), import `.md`, `.html`, `.csv`, `.tsv` or `.txt` files directly into clean GFM, save up to `50` version snapshots per document with Myers diff summaries and export full-library `.zip` backups.
+- **Cleanup, AI Prep and HTML Export Studio**: Apply code-fence-safe cleanup transforms (`strip_images`, `strip_links`, `strip_emphasis`, `normalise_headings` and `collapse_blanks`), or switch to **HTML Export** for standalone `.html` documents or embeddable fragments with `5` code block themes, persistent Custom CSS presets and a sandboxed responsive `<iframe>` preview (`Desktop`, `Tablet` and `Mobile`).
+- **Workspace Bridges**: Pull copy straight from **Jina Markdown** or **LLM Search Sources**, or click **Analyse Draft in Studio** to send rendered HTML directly into **New Analysis** for a full semantic structure audit.
+
+![Writing Markdown Editor Studio](./docs/screenshots/19-markdown-editor.png)
+
+### 15. Client-Side API Key Integrations
 
 Under **Integrations** (accessible from the sidebar or top header pill), users save credentials exclusively inside browser `localStorage` (`ps_api_keys_v1`) for **Microsoft Bing Search API**, **seodata.dev API**, **Google CrUX API**, **Google Lighthouse API** (including optional reuse of a saved CrUX Google key or anonymous PageSpeed Insights execution), **Jina AI API** (one shared Bearer key powering Reader `r.jina.ai`, LLM Search `s.jina.ai` and Intent Classifier `api.jina.ai`) and a single **AI Model API** card allowing selection of **Claude (Anthropic)**, **OpenAI**, **DeepSeek** or **Kimi (Moonshot)** alongside its model list for the Text Outline Prompt Composer. No secrets ever touch the repository or server logs.
 
@@ -442,17 +453,15 @@ Open `http://localhost:5173` in your browser. All `/api/*` routes run inside the
 You can build and test the complete UI without external network requests or API keys:
 
 1. Click **Instant Sample HTML** on the homepage to parse built-in sample HTML alongside automatic CrUX and Lighthouse sample telemetry, or click **Load Test Data** in the sidebar to hydrate all panels immediately from [`src/lib/test-data.ts`](./src/lib/test-data.ts).
-2. Append query parameters for instant repeatable navigation during frontend work:
-   - `?test=1` opens directly into **Overview**.
-   - `&nav=onpage`, `graph`, `data`, `ux`, `lighthouse`, `text`, `report`, `research`, `classifier` or `keys` jumps directly to that view.
-   - `?nav=research&demo=1` opens **RESEARCH → LLM Search** with offline test data loaded; `?nav=classifier&demo=1` opens **RESEARCH → Intent Classifier** with the Search Intent demo preset loaded.
-   - `&mode=structure&layout=tree&cooc=1&labels=1` preconfigures the Knowledge Graph.
-   - `&lhBuild=wordpress-rocket` (or `nextjs-react`, `angular`, `drupal-nitropack`, `magento`, `nuxt`, `wix`) loads that specific Stack Pack site build fixture; combine with `&lhFilter=diagnostics` to jump straight into a Lighthouse tab.
-   - `&textFormat=json&jsonView=grid` opens **Text Outline** directly in **JSON Grid View**; `&textFormat=jina` opens **Jina Markdown** directly with offline sample output.
+2. Open any tool directly via its clean URL path (or append query parameters for repeatable offline testing):
+   - `/` (New Analysis), `/overview`, `/on-page-analysis`, `/knowledge-graph`, `/keywords`, `/ux-report`, `/lighthouse`, `/text-outline`, `/audit-report`, `/research/llm-search`, `/research/intent-classifier`, `/writing/markdown-editor`, `/integrations` and `/methodology`.
+   - Append `?test=1` to any workspace URL (for example `/overview?test=1` or `/lighthouse?test=1&lhBuild=wordpress-rocket`) to load offline test data immediately.
+   - `/research/llm-search?demo=1` opens **LLM Search** with offline test data loaded; `/research/intent-classifier?demo=1` opens **Intent Classifier** with the Search Intent demo preset loaded.
+   - `&mode=structure&layout=tree&cooc=1&labels=1` preconfigures the Knowledge Graph; `&textFormat=json&jsonView=grid` opens **JSON Grid View**; `&textFormat=jina&jinaWrapper=chunks` opens **Jina Chunks (JSONL)** directly.
 
 ### Running the Test Suite
 
-19 Vitest test suites validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), Jina Reader header building, chunk packing, formatting and SSRF protection (`jina.test.ts`), Jina LLM Search (`jina-search.test.ts`), Jina Fetch Studio Myers diffs, ZIP archiving, quality checks and LLM prompt composition (`fetch-studio.test.ts`), Jina Intent Classifier scoring, evaluation and batch validation (`jina-classifier.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
+21 Vitest test suites (`125` tests) validate HTML parsing, URL sanitisation, multi-zone keyword scoring, On-Page Analysis (Louvain clustering, Ochiai links, Porter2 stemming and concordance), 2D/3D graph viewport containment (`graph-bounds.test.ts`), tool URL routing (`routes.test.ts`), Markdown Editor rendering, cleanup and HTML export (`markdown-editor.test.ts`), Jina Reader header building, chunk packing, formatting and SSRF protection (`jina.test.ts`), Jina LLM Search (`jina-search.test.ts`), Jina Fetch Studio Myers diffs, ZIP archiving, quality checks and LLM prompt composition (`fetch-studio.test.ts`), Jina Intent Classifier scoring, evaluation and batch validation (`jina-classifier.test.ts`), SSRF DNS pinning, HTTP size caps, client API key storage, Bing/`seodata.dev`/CrUX/Lighthouse handlers, Stack Pack resolution across all 8 multi-build presets, JSON Grid utilities, security header parity and offline test fixtures:
 
 ```bash
 npm test

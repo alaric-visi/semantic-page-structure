@@ -29,9 +29,11 @@ import { createOverviewView } from './studio/overview-view';
 import { createOnPageView } from './studio/onpage-view';
 import { createResearchView } from './studio/research-view';
 import { createClassifierView } from './studio/classifier-view';
+import { createMarkdownEditorView } from './studio/markdown-editor-view';
 import { createKeysView } from './studio/keys-view';
 import { SAMPLE_HTML, SAMPLE_URL } from './studio/sample-page';
 import { isHttpUrl } from './lib/url';
+import { buildRouteUrl, resolveInitialRoute } from './lib/routes';
 
 // The offline fixture is large and only needed for "Load Test Data" and the
 // CrUX demo, so it is loaded on demand and kept out of the main bundle.
@@ -61,11 +63,50 @@ function initStudio(): void {
   const panelOutputEl = $('#panel-output');
   const pageResearch = $('#page-research');
   const pageClassifier = $('#page-classifier');
+  const pageEditor = $('#page-editor');
   const pageMethodology = $('#page-methodology');
   const pageApiKeys = $('#page-api-keys');
   const topbarTitleEl = $('#topbar-title');
   const btnMobileMenu = $<HTMLButtonElement>('#btn-mobile-menu');
+  const btnSidebarCollapse = $<HTMLButtonElement>('#btn-sidebar-collapse');
   const btnTopbarAnalyze = $<HTMLButtonElement>('#btn-topbar-analyze');
+  const SIDEBAR_COLLAPSED_KEY = 'ps_sidebar_collapsed_v1';
+
+  const isMobileViewport = () => window.matchMedia('(max-width: 1024px)').matches;
+
+  function applyDesktopSidebarCollapsed(collapsed: boolean, persist = true): void {
+    rootEl!.classList.toggle('sidebar-collapsed', collapsed);
+    btnMobileMenu?.setAttribute('aria-expanded', String(!collapsed));
+    if (persist) {
+      try {
+        window.localStorage?.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0');
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+    if (state.data && rootEl!.getAttribute('data-nav') === 'graph') {
+      requestAnimationFrame(() => studio.renderGraph());
+    }
+  }
+
+  function toggleLeftSidebar(): void {
+    if (isMobileViewport()) {
+      const isOpen = rootEl!.classList.toggle('sidebar-open');
+      btnMobileMenu?.setAttribute('aria-expanded', String(isOpen));
+    } else {
+      const nextCollapsed = !rootEl!.classList.contains('sidebar-collapsed');
+      applyDesktopSidebarCollapsed(nextCollapsed, true);
+    }
+  }
+
+  // Restore saved desktop collapse preference
+  try {
+    if (!isMobileViewport() && window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY) === '1') {
+      applyDesktopSidebarCollapsed(true, false);
+    }
+  } catch {
+    // Ignore storage read errors
+  }
 
   const graphPanelEl = $('#p-graph');
   const graphFullscreenBtn = $<HTMLButtonElement>('#graphFullscreenBtn');
@@ -86,7 +127,10 @@ function initStudio(): void {
     }
   }
 
-  function setActiveNav(route: NavRoute): void {
+  function setActiveNav(
+    route: NavRoute,
+    opts: { replace?: boolean; skipHistory?: boolean } = {}
+  ): void {
     const prevRoute = rootEl!.getAttribute('data-nav');
     let target: NavRoute = route;
     if (
@@ -95,6 +139,7 @@ function initStudio(): void {
       target !== 'keys' &&
       target !== 'research' &&
       target !== 'classifier' &&
+      target !== 'editor' &&
       target !== 'methodology'
     ) {
       target = 'analyze';
@@ -111,6 +156,7 @@ function initStudio(): void {
       pageApiKeys?.removeAttribute('hidden');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.setAttribute('hidden', '');
+      pageEditor?.setAttribute('hidden', '');
       pageMethodology?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
@@ -119,57 +165,52 @@ function initStudio(): void {
       studio.syncSeodataFormFromStorage();
       studio.syncLighthouseFormFromStorage();
       studio.syncJinaFormFromStorage();
-      if (window.location.hash !== '#api-keys') {
-        window.location.hash = 'api-keys';
-      }
     } else if (target === 'research') {
       rootEl!.setAttribute('data-active-page', 'research');
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.removeAttribute('hidden');
       pageClassifier?.setAttribute('hidden', '');
+      pageEditor?.setAttribute('hidden', '');
       pageMethodology?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
-      if (window.location.hash === '#api-keys') {
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
       studio.renderResearch();
     } else if (target === 'classifier') {
       rootEl!.setAttribute('data-active-page', 'classifier');
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.removeAttribute('hidden');
+      pageEditor?.setAttribute('hidden', '');
       pageMethodology?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
-      if (window.location.hash === '#api-keys') {
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
       studio.renderClassifier();
+    } else if (target === 'editor') {
+      rootEl!.setAttribute('data-active-page', 'editor');
+      pageApiKeys?.setAttribute('hidden', '');
+      pageResearch?.setAttribute('hidden', '');
+      pageClassifier?.setAttribute('hidden', '');
+      pageEditor?.removeAttribute('hidden');
+      pageMethodology?.setAttribute('hidden', '');
+      if (panelInputEl) panelInputEl.hidden = true;
+      if (panelOutputEl) panelOutputEl.hidden = true;
+      studio.renderMarkdownEditor();
     } else if (target === 'methodology') {
       rootEl!.setAttribute('data-active-page', 'methodology');
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.setAttribute('hidden', '');
+      pageEditor?.setAttribute('hidden', '');
       pageMethodology?.removeAttribute('hidden');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
-      if (window.location.hash === '#api-keys') {
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
     } else {
       rootEl!.removeAttribute('data-active-page');
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.setAttribute('hidden', '');
+      pageEditor?.setAttribute('hidden', '');
       pageMethodology?.setAttribute('hidden', '');
-      if (window.location.hash === '#api-keys') {
-        history.replaceState(
-          null,
-          '',
-          window.location.pathname + window.location.search
-        );
-      }
 
       if (target === 'analyze') {
         if (panelInputEl) panelInputEl.hidden = false;
@@ -198,17 +239,45 @@ function initStudio(): void {
       }
     });
 
+    const titleLabel = NAV_TITLES[target] || 'Overview';
     if (topbarTitleEl) {
-      topbarTitleEl.textContent = NAV_TITLES[target] || 'Overview';
+      topbarTitleEl.textContent = titleLabel;
     }
+    document.title =
+      target === 'analyze'
+        ? 'Semantic Page Structure: Topical Authority, Heading Hierarchy & Keyword Relevance'
+        : `${titleLabel} | Semantic Page Structure`;
+
+    if (!opts.skipHistory && typeof window !== 'undefined' && window.history) {
+      const nextUrl = buildRouteUrl(target, window.location.search);
+      const currentUrl = window.location.pathname + window.location.search;
+      if (currentUrl !== nextUrl || window.location.hash) {
+        if (opts.replace) {
+          window.history.replaceState({ nav: target }, '', nextUrl);
+        } else {
+          window.history.pushState({ nav: target }, '', nextUrl);
+        }
+      }
+    }
+
     if (prevRoute !== target) {
       window.scrollTo({ top: 0, left: 0 });
     }
   }
 
-  btnMobileMenu?.addEventListener('click', () => {
-    const isOpen = rootEl!.classList.toggle('sidebar-open');
-    btnMobileMenu.setAttribute('aria-expanded', String(isOpen));
+  window.addEventListener('popstate', () => {
+    const resolved = resolveInitialRoute(window.location) || 'analyze';
+    setActiveNav(resolved, { skipHistory: true });
+  });
+
+  btnMobileMenu?.addEventListener('click', toggleLeftSidebar);
+  btnSidebarCollapse?.addEventListener('click', toggleLeftSidebar);
+
+  document.addEventListener('keydown', (e: KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === '\\') {
+      e.preventDefault();
+      toggleLeftSidebar();
+    }
   });
 
   $$<HTMLElement>('[data-nav]').forEach((el) => {
@@ -684,6 +753,7 @@ function initStudio(): void {
   attachHooks(studio, createOnPageView(studio));
   attachHooks(studio, createResearchView(studio));
   attachHooks(studio, createClassifierView(studio));
+  attachHooks(studio, createMarkdownEditorView(studio));
   attachHooks(studio, createGraphView(studio));
   attachHooks(studio, createDetailView(studio));
   attachHooks(studio, createTableView(studio));
@@ -740,8 +810,35 @@ function initStudio(): void {
     if (jsonMode === 'grid' || jsonMode === 'raw') {
       state.jsonViewMode = jsonMode;
     }
-    // load() switches to the overview page, so apply ?nav= and ?lhFilter= after it finishes.
-    const navParam = params.get('nav') as NavRoute | null;
+    const jinaWrapParam = params.get('jinaWrapper');
+    if (
+      jinaWrapParam === 'raw' ||
+      jinaWrapParam === 'frontmatter' ||
+      jinaWrapParam === 'document' ||
+      jinaWrapParam === 'chunks' ||
+      jinaWrapParam === 'links' ||
+      jinaWrapParam === 'prompt' ||
+      jinaWrapParam === 'compare' ||
+      jinaWrapParam === 'batch'
+    ) {
+      state.jinaWrapper = jinaWrapParam;
+    }
+    const opSubParam = params.get('opSub');
+    if (
+      opSubParam === 'audit' ||
+      opSubParam === 'keywords' ||
+      opSubParam === 'placement' ||
+      opSubParam === 'source' ||
+      opSubParam === 'compare'
+    ) {
+      state.onPageSubTab = opSubParam;
+    }
+    const opDispParam = params.get('opDisplay');
+    if (opDispParam === 'table' || opDispParam === 'graph') {
+      state.onPageKwDisplay = opDispParam;
+    }
+    // load() switches to the overview page, so apply initial path/?nav= and ?lhFilter= after it finishes.
+    const initialRoute = resolveInitialRoute(window.location);
     const lhBuildParam = params.get('lhBuild') || 'wordpress';
     const lhFilterParam = params.get('lhFilter');
     void loadTestData(lhBuildParam).then(() => {
@@ -756,21 +853,17 @@ function initStudio(): void {
         state.lighthouseFilter = lhFilterParam;
         studio.renderLighthouseReport();
       }
-      if (navParam) setActiveNav(navParam);
+      if (initialRoute) setActiveNav(initialRoute, { replace: true });
     });
   } else {
-    const navParam = params.get('nav') as NavRoute | null;
-    if (navParam === 'research' && params.get('demo') === '1') {
+    const initialRoute = resolveInitialRoute(window.location) || 'analyze';
+    if (initialRoute === 'research' && params.get('demo') === '1') {
       studio.loadFixture('cwv-inp');
     }
-    if (navParam === 'classifier' && params.get('demo') === '1') {
+    if (initialRoute === 'classifier' && params.get('demo') === '1') {
       studio.loadClassifierPreset('search-intent');
     }
-    if (navParam) {
-      setActiveNav(navParam);
-    } else if (location.hash === '#about-semantic-page-structure') {
-      setActiveNav('methodology');
-    }
+    setActiveNav(initialRoute, { replace: true });
   }
 }
 
