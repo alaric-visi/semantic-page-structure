@@ -2784,137 +2784,118 @@ body {
 }
 
 /* ==========================================================================
-   About Modal Dialogue (.ps-about)
+   Methodology Page (#page-methodology)
    ========================================================================== */
 
-.ps-about {
-  max-width: 720px;
-  width: calc(100% - 32px);
-  border: 1px solid rgba(63, 179, 166, 0.32);
-  border-radius: 14px;
-  background: var(--bg-surface);
-  color: #ece8df;
-  padding: 0;
-  box-shadow: none;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  font-size: 16px;
-  line-height: 1.6;
+#page-structure-studio .page-methodology {
+  flex: 1 0 auto;
+  overflow: visible;
+  background: var(--bg-base);
+  padding: 24px 28px 80px;
+  width: 100%;
 }
 
-.ps-about::backdrop {
-  background: rgba(17, 18, 20, 0.78);
-  backdrop-filter: none;
-}
-
-.ps-about-inner {
-  padding: 22px 24px;
-  max-height: 82vh;
-  overflow-y: auto;
-}
-
-.ps-about-head {
+#page-structure-studio .meth-wrap {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 100%;
+}
+
+#page-structure-studio .meth-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid rgba(63, 179, 166, 0.16);
+  gap: 16px;
 }
 
-.ps-about-head h2 {
+#page-structure-studio .meth-title {
+  margin: 4px 0 6px;
+  font-size: 30px;
+  color: #ffffff;
+}
+
+#page-structure-studio .meth-lead {
   margin: 0;
-  font-size: 22px;
-  font-weight: 600;
+  max-width: 820px;
+  color: var(--text-secondary);
+}
+
+#page-structure-studio .meth-card {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #fff;
+  flex-direction: column;
+  gap: 14px;
 }
 
-.ps-about-icon {
-  width: 18px;
-  height: 18px;
-  color: #3fb3a6;
-  filter: drop-shadow(0 0 6px rgba(63, 179, 166, 0.5));
+#page-structure-studio .meth-section-title {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0;
 }
 
-.ps-about-close {
-  background: rgba(63, 179, 166, 0.08);
-  border: 1px solid rgba(63, 179, 166, 0.24);
-  color: #a19d95;
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  font-size: 18px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.ps-about-close:hover {
-  color: #fff;
-  background: rgba(226, 119, 90, 0.22);
-  border-color: rgba(226, 119, 90, 0.5);
-}
-
-.ps-about h3 {
-  font-size: 18px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #3fb3a6;
-  margin: 18px 0 8px;
-  font-family: inherit;
-}
-
-.ps-about p {
-  margin: 0 0 10px;
-  color: #c5d4f0;
-}
-
-.ps-about-table {
+#page-structure-studio .meth-table {
   overflow-x: auto;
-  border: 1px solid rgba(63, 179, 166, 0.16);
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
 }
 
-.ps-about-table table {
+#page-structure-studio .meth-table table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 
-.ps-about-table th,
-.ps-about-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid rgba(63, 179, 166, 0.1);
+#page-structure-studio .meth-table th,
+#page-structure-studio .meth-table td {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border-subtle);
   text-align: left;
   vertical-align: top;
 }
 
-.ps-about-table th {
-  background: rgba(63, 179, 166, 0.07);
-  color: #a19d95;
+#page-structure-studio .meth-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+#page-structure-studio .meth-table th {
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 
-.ps-about details {
-  border: 1px solid rgba(63, 179, 166, 0.16);
-  border-radius: 8px;
-  padding: 9px 12px;
-  margin-bottom: 8px;
-  background: rgba(10, 17, 38, 0.65);
+#page-structure-studio .meth-faq {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.ps-about summary {
+#page-structure-studio .meth-faq details {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  background: var(--bg-input);
+}
+
+#page-structure-studio .meth-faq details[open] {
+  border-color: var(--border-medium);
+}
+
+#page-structure-studio .meth-faq summary {
   cursor: pointer;
   font-weight: 600;
-  color: #ece8df;
+  color: var(--text-primary);
 }
 
-.ps-about details p {
-  margin: 8px 0 0;
-  color: #a19d95;
-  font-size: 14.5px;
+#page-structure-studio .meth-faq details p {
+  margin: 10px 0 0;
+  color: var(--text-secondary);
+}
+
+#page-structure-studio .meth-wiki-note {
+  margin: 4px 0 0;
 }
 
 /* ==========================================================================
@@ -6222,7 +6203,8 @@ body {
 }
 
 @media (max-width: 1024px) {
-  #page-structure-studio .page-research {
+  #page-structure-studio .page-research,
+  #page-structure-studio .page-methodology {
     padding: 18px 16px 64px;
   }
 

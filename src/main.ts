@@ -61,6 +61,7 @@ function initStudio(): void {
   const panelOutputEl = $('#panel-output');
   const pageResearch = $('#page-research');
   const pageClassifier = $('#page-classifier');
+  const pageMethodology = $('#page-methodology');
   const pageApiKeys = $('#page-api-keys');
   const topbarTitleEl = $('#topbar-title');
   const btnMobileMenu = $<HTMLButtonElement>('#btn-mobile-menu');
@@ -93,7 +94,8 @@ function initStudio(): void {
       target !== 'analyze' &&
       target !== 'keys' &&
       target !== 'research' &&
-      target !== 'classifier'
+      target !== 'classifier' &&
+      target !== 'methodology'
     ) {
       target = 'analyze';
     }
@@ -109,6 +111,7 @@ function initStudio(): void {
       pageApiKeys?.removeAttribute('hidden');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.setAttribute('hidden', '');
+      pageMethodology?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
       studio.syncBingFormFromStorage();
@@ -124,6 +127,7 @@ function initStudio(): void {
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.removeAttribute('hidden');
       pageClassifier?.setAttribute('hidden', '');
+      pageMethodology?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
       if (window.location.hash === '#api-keys') {
@@ -135,17 +139,30 @@ function initStudio(): void {
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.removeAttribute('hidden');
+      pageMethodology?.setAttribute('hidden', '');
       if (panelInputEl) panelInputEl.hidden = true;
       if (panelOutputEl) panelOutputEl.hidden = true;
       if (window.location.hash === '#api-keys') {
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
       studio.renderClassifier();
+    } else if (target === 'methodology') {
+      rootEl!.setAttribute('data-active-page', 'methodology');
+      pageApiKeys?.setAttribute('hidden', '');
+      pageResearch?.setAttribute('hidden', '');
+      pageClassifier?.setAttribute('hidden', '');
+      pageMethodology?.removeAttribute('hidden');
+      if (panelInputEl) panelInputEl.hidden = true;
+      if (panelOutputEl) panelOutputEl.hidden = true;
+      if (window.location.hash === '#api-keys') {
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+      }
     } else {
       rootEl!.removeAttribute('data-active-page');
       pageApiKeys?.setAttribute('hidden', '');
       pageResearch?.setAttribute('hidden', '');
       pageClassifier?.setAttribute('hidden', '');
+      pageMethodology?.setAttribute('hidden', '');
       if (window.location.hash === '#api-keys') {
         history.replaceState(
           null,
@@ -751,26 +768,11 @@ function initStudio(): void {
     }
     if (navParam) {
       setActiveNav(navParam);
+    } else if (location.hash === '#about-semantic-page-structure') {
+      setActiveNav('methodology');
     }
   }
 }
 
 initStudio();
-
-// Wire up About dialogue
-const about = document.getElementById('about-dialog') as HTMLDialogElement | null;
-const openAbout = () => {
-  if (about && !about.open) about.showModal();
-};
-document.getElementById('btn-about')?.addEventListener('click', openAbout);
-document.getElementById('btn-close-about')?.addEventListener('click', () => about?.close());
-about?.addEventListener('click', (e) => {
-  if (e.target === about) about.close();
-});
-about?.addEventListener('close', () => {
-  if (location.hash === '#about-semantic-page-structure') {
-    history.replaceState(null, '', location.pathname + location.search);
-  }
-});
-if (location.hash === '#about-semantic-page-structure') openAbout();
 

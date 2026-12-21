@@ -167,6 +167,7 @@ export type NavRoute =
   | 'lighthouse'
   | 'research'
   | 'classifier'
+  | 'methodology'
   | 'keys';
 
 export const NAV_TITLES: Record<NavRoute, string> = {
@@ -181,6 +182,7 @@ export const NAV_TITLES: Record<NavRoute, string> = {
   lighthouse: 'Lighthouse Audit',
   research: 'LLM Search',
   classifier: 'Intent Classifier',
+  methodology: 'Methodology',
   keys: 'Integrations',
 };
 
