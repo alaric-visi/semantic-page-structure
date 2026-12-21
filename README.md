@@ -6,6 +6,10 @@ Built for technical SEOs, content architects and search engineers, this applicat
 
 ![Semantic Page Structure Studio Overview Dashboard](./docs/screenshots/01-overview-dashboard.png)
 
+[GitDiagram](https://gitdiagram.com/alaric-visi/semantic-page-structure)
+
+https://gitdiagram.com/alaric-visi/semantic-page-structure
+
 ---
 
 ## Table of Contents
