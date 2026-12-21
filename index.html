@@ -1446,7 +1446,7 @@
       </header>
 
       <p>
-        <strong>Semantic Page Structure</strong> scrapes a web page (or analyses pasted HTML), strips navigation, footers and boilerplate, rebuilds the heading hierarchy and scores every 1&ndash;4 word phrase (0&ndash;100) for how strongly the page signals it to search engines.
+        <strong>Semantic Page Structure</strong> analyses live URLs or pasted HTML, strips navigation, footers and boilerplate, rebuilds the heading hierarchy and scores 1&ndash;4 word phrases (0&ndash;100) for topical authority. It pairs structural scoring with editorial On-Page analysis, real-user CrUX and Lighthouse telemetry, the Jina Fetch Studio and standalone AI research tools.
       </p>
 
       <h3>Output Views</h3>
@@ -1461,20 +1461,40 @@
               <td>Executive structural health score, key telemetry counts, topic cluster donut breakdown and prioritised next best SEO actions.</td>
             </tr>
             <tr>
-              <td><strong>Knowledge graph</strong></td>
-              <td>Interactive D3 3D network and collapsible tree visualising either Topic Clusters or Heading Hierarchy with optional sentence co-occurrence links and SVG export.</td>
+              <td><strong>On-Page Analysis</strong></td>
+              <td>Weighted editorial audit (Content 40%, On-Page 35% and Target 25%), live SERP preview, 7-zone placement matrix, interactive 2D Louvain Knowledge Graph, sentence concordance and competitor gap benchmarking.</td>
+            </tr>
+            <tr>
+              <td><strong>Knowledge Graph</strong></td>
+              <td>Interactive D3 3D network and collapsible tree visualising Topic Clusters or Heading Hierarchy with co-occurrence links, fullscreen mode and SVG export.</td>
             </tr>
             <tr>
               <td><strong>Keywords &amp; Volume</strong></td>
-              <td>Sortable and filterable keyword table with relevance (0&ndash;100), side-by-side Microsoft Bing search impressions and seodata.dev monthly volume, placement flags and CSV downloads.</td>
+              <td>Sortable and filterable keyword table with relevance (0&ndash;100), Microsoft Bing search impressions, seodata.dev monthly volume, placement flags and Keywords/Sections CSV downloads.</td>
+            </tr>
+            <tr>
+              <td><strong>UX Report (CrUX)</strong></td>
+              <td>28-day real-user Core Web Vitals, 40-week trend sparklines, Image LCP sub-parts waterfall, Phone vs Desktop or Compare A/B views and automatic origin fallback.</td>
+            </tr>
+            <tr>
+              <td><strong>Lighthouse</strong></td>
+              <td>4-category PageSpeed Insights v5 lab audits, local <code>.lhr.json</code> import, all 15 official Stack Packs and 8 multi-build offline presets.</td>
             </tr>
             <tr>
               <td><strong>Text Outline</strong></td>
-              <td>Plain-text topical outline of top keywords, topic clusters and the heading hierarchy, ready to copy or download as .txt.</td>
+              <td>Plain Text outline, Raw JSON, lossless JSON Grid View and Jina Fetch Studio with Markdown, Frontmatter, <code>&lt;document&gt;</code> XML, Prism JSONL chunks, multi-LLM Prompt Composer, Myers diff and batch ZIP export.</td>
             </tr>
             <tr>
               <td><strong>Audit Report</strong></td>
-              <td>Written diagnostic report with a main-topic placement checklist, topic clusters, section-by-section alignment breakdown, data citations and Markdown/PDF export.</td>
+              <td>Written diagnostic brief combining semantic alignment, topic clusters, data citations, CrUX findings and Lighthouse/Stack Pack findings with Markdown and PDF print export.</td>
+            </tr>
+            <tr>
+              <td><strong>Research: LLM Search</strong></td>
+              <td>Standalone <code>s.jina.ai</code> web search and <code>r.jina.ai</code> URL reader with boilerplate cleanup and token-budgeted Markdown, XML or JSON Grid output building.</td>
+            </tr>
+            <tr>
+              <td><strong>Research: Intent Classifier</strong></td>
+              <td>Standalone zero-shot classification via <code>/v1/classify</code> and <code>/v1/embeddings</code> with workspace seeding, SEO presets, Heatmap, Distribution, Evaluation matrix and code snippets.</td>
             </tr>
           </tbody>
         </table>
@@ -1490,9 +1510,21 @@
         <p>Section support (0&ndash;100) blends three on-page signals: whether the heading&rsquo;s target keywords recur in that section&rsquo;s copy (50%), how many supporting copy terms are semantically related to the heading (30%) and section depth (20%).</p>
       </details>
       <details>
-        <summary>How are Bing &amp; seodata.dev Search Volumes sourced?</summary>
-        <p>Bing impressions and seodata.dev monthly keyword volumes (with USD CPC &amp; competition) are queried using your personal browser-stored credentials and cited explicitly side-by-side across all views.</p>
+        <summary>How are Bing and seodata.dev search volumes sourced?</summary>
+        <p>Bing impressions and seodata.dev monthly keyword volumes (with USD CPC and competition) are queried using your personal browser-stored credentials and cited explicitly side-by-side across all views.</p>
       </details>
+      <details>
+        <summary>How are CrUX, Lighthouse and Stack Packs resolved?</summary>
+        <p>CrUX field data routes through the stateless <code>/api/crux</code> proxy with origin fallback on low-traffic URLs. Lighthouse audits run directly from the browser against Google PageSpeed Insights v5 (or accept local <code>.lhr.json</code> imports). The 15 official Stack Packs resolve by manual override first, native <code>lhr.stackPacks</code> second and asset/URL heuristic scanning third.</p>
+      </details>
+      <details>
+        <summary>How are Jina AI and AI Model credentials handled?</summary>
+        <p>All keys stay strictly in browser <code>localStorage</code> under <code>ps_api_keys_v1</code> and proxy statelessly through <code>/api/*</code> with DNS-pinned SSRF checks. A single Jina AI Bearer key powers Reader, LLM Search and Intent Classifier, while the single AI Model API card supports Claude, OpenAI, DeepSeek and Kimi for the Text Outline Prompt Composer.</p>
+      </details>
+
+      <p class="muted small">
+        For full architectural detail, API schemas and technical playbooks, see the <a href="https://github.com/alaric-visi/semantic-page-structure/wiki" target="_blank" rel="noopener noreferrer" class="link-external">Semantic Page Structure Wiki</a>.
+      </p>
     </div>
   </dialog>
 
