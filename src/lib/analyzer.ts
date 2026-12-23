@@ -1,4 +1,5 @@
 import { parse } from 'parse5';
+import { auditDataLayerHtml } from './datalayer-service';
 import type {
   AlignmentLabel,
   AnalysisResult,
@@ -1282,5 +1283,6 @@ export class Analyzer {
 export function analyzeHtml(html: string, url = ''): AnalysisResult {
   const res = new Analyzer(html, url).run();
   res.requested_url = url;
+  res.datalayer = auditDataLayerHtml(html, url);
   return res;
 }

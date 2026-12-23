@@ -1,3 +1,4 @@
+import { getTestDataLayerAudit } from './test-datalayer-data';
 import type { AnalysisResult, OnPageScrapeSource } from './types';
 import type { CruxApiResponse } from './crux-service';
 import type { LighthouseReportResponse } from './lighthouse-service';
@@ -1434,7 +1435,11 @@ export function getTestOnPageCompetitors(): Array<{ source: OnPageScrapeSource; 
  * attaching Bing volumes or runtime graph coordinates) never corrupt the base fixture.
  */
 export function getTestAnalysisData(): AnalysisResult {
-  return JSON.parse(JSON.stringify(TEST_ANALYSIS_DATA)) as AnalysisResult;
+  const data = JSON.parse(JSON.stringify(TEST_ANALYSIS_DATA)) as AnalysisResult;
+  if (!data.datalayer) {
+    data.datalayer = getTestDataLayerAudit('ecommerce');
+  }
+  return data;
 }
 
 /**

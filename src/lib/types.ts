@@ -1,3 +1,5 @@
+import type { DataLayerAuditResult } from './datalayer-service';
+
 export type KeywordTier = 'Primary' | 'Secondary' | 'Supporting' | 'Long-tail';
 export type AlignmentLabel = 'Strong' | 'Moderate' | 'Weak' | null;
 export type IssueSeverity = 'high' | 'medium' | 'low';
@@ -196,5 +198,6 @@ export interface AnalysisResult {
   cooccurrence: CooccurrenceEdge[];
   issues: PageIssue[];
   onpage_source?: OnPageScrapeSource;
+  datalayer?: DataLayerAuditResult;
 }
 

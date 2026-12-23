@@ -21,6 +21,7 @@ import {
 import { createReportView } from './studio/report-view';
 import { createCruxView } from './studio/crux-view';
 import { createLighthouseView } from './studio/lighthouse-view';
+import { createDataLayerView } from './studio/datalayer-view';
 import { createTextView } from './studio/text-view';
 import { createTableView } from './studio/table-view';
 import { createDetailView } from './studio/detail-view';
@@ -683,6 +684,7 @@ function initStudio(): void {
 
     studio.resetCruxForPage(d.url, testCrux ?? null);
     studio.resetLighthouseForPage(d.url, testLighthouse ?? null);
+    studio.resetDataLayerForPage(d);
     studio.resetOnPageForPage(d);
 
     studio.renderSummary();
@@ -692,6 +694,7 @@ function initStudio(): void {
     studio.renderTable();
     studio.renderText();
     studio.renderReport();
+    studio.renderDataLayer();
 
     if (rootEl?.getAttribute('data-active-page') !== 'keys') {
       setActiveNav('overview');
@@ -761,6 +764,7 @@ function initStudio(): void {
   attachHooks(studio, createReportView(studio));
   attachHooks(studio, createCruxView(studio));
   attachHooks(studio, createLighthouseView(studio));
+  attachHooks(studio, createDataLayerView(studio));
 
   // ------------------------------------------------------------------ Utilities & Auto-Run
   let rz: ReturnType<typeof setTimeout>;

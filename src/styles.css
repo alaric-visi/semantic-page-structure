@@ -6987,3 +6987,169 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* ==========================================================================
+   WORKSPACE -> DataLayer & Structured Data Audit (#p-datalayer, .dl-*)
+   ========================================================================== */
+
+#page-structure-studio .dl-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+}
+
+#page-structure-studio .dl-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#page-structure-studio .dl-toolbar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+}
+
+#page-structure-studio .dl-title {
+  margin: 2px 0 0;
+  font-size: 24px;
+  color: #ffffff;
+}
+
+#page-structure-studio .dl-paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+#page-structure-studio .dl-issues-list,
+#page-structure-studio .dl-entities-wrap,
+#page-structure-studio .dl-pushes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#page-structure-studio .dl-issue-card,
+#page-structure-studio .dl-entity-card,
+#page-structure-studio .dl-push-card {
+  padding: 14px 16px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+#page-structure-studio .dl-issue-card.is-error,
+#page-structure-studio .dl-push-card.is-pii {
+  border-left: 3px solid var(--danger);
+}
+
+#page-structure-studio .dl-issue-card.is-warning {
+  border-left: 3px solid var(--warn);
+}
+
+#page-structure-studio .dl-issue-card.is-info {
+  border-left: 3px solid var(--accent);
+}
+
+#page-structure-studio .dl-issue-head,
+#page-structure-studio .dl-entity-head,
+#page-structure-studio .dl-consent-meta,
+#page-structure-studio .dl-vendors-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+#page-structure-studio .dl-issue-head {
+  justify-content: flex-start;
+}
+
+#page-structure-studio .dl-issue-title {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+#page-structure-studio .dl-issue-detail {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 14.5px;
+}
+
+#page-structure-studio .dl-issue-fix {
+  font-size: 14px;
+  color: var(--accent-text);
+}
+
+#page-structure-studio .dl-sev-pill,
+#page-structure-studio .dl-rich-pill {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+}
+
+#page-structure-studio .dl-sev-pill.is-error,
+#page-structure-studio .dl-rich-pill.is-invalid {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+
+#page-structure-studio .dl-sev-pill.is-warning,
+#page-structure-studio .dl-rich-pill.is-warnings,
+#page-structure-studio .dl-rich-pill.is-retired {
+  color: var(--warn);
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+}
+
+#page-structure-studio .dl-sev-pill.is-info,
+#page-structure-studio .dl-rich-pill.is-eligible,
+#page-structure-studio .dl-rich-pill.is-info {
+  color: var(--ok);
+  border-color: rgba(156, 193, 74, 0.35);
+}
+
+#page-structure-studio .dl-json-pre {
+  max-height: 280px;
+  overflow: auto;
+  margin: 0;
+}
+
+#page-structure-studio .dl-tracking-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+  gap: 14px;
+}
+
+#page-structure-studio .dl-consent-signals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#page-structure-studio .dl-sig-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 10px;
+  background: var(--bg-input);
+  border-radius: 6px;
+}
+
+#page-structure-studio .dl-repair-note {
+  font-size: 13px;
+  color: var(--warn);
+}

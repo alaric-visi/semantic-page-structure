@@ -13,6 +13,7 @@ import type {
   OnPageScrapeSource,
   SectionEntry,
 } from '../lib/types';
+import type { DataLayerAuditResult } from '../lib/datalayer-service';
 import type { OnPageAnalysisResult } from '../lib/onpage-keyword-service';
 import { getCruxConfig, getJinaConfig, getLighthouseConfig } from '../lib/api-keys';
 import type { JinaExtractResult, JinaWrapperMode } from '../lib/jina-service';
@@ -114,6 +115,7 @@ export type StudioState = {
   lighthouseSearch: string;
   lighthouseLoading: boolean;
   lighthouseData: LighthouseReportResponse | null;
+  datalayerData: DataLayerAuditResult | null;
   onPageSource: OnPageScrapeSource | null;
   onPageResult: OnPageAnalysisResult | null;
   onPageError: string | null;
@@ -165,6 +167,7 @@ export type NavRoute =
   | 'report'
   | 'ux'
   | 'lighthouse'
+  | 'datalayer'
   | 'research'
   | 'classifier'
   | 'editor'
@@ -181,6 +184,7 @@ export const NAV_TITLES: Record<NavRoute, string> = {
   report: 'Audit Report',
   ux: 'UX Report (CrUX)',
   lighthouse: 'Lighthouse Audit',
+  datalayer: 'DataLayer',
   research: 'LLM Search',
   classifier: 'Intent Classifier',
   editor: 'Markdown Editor',
@@ -216,6 +220,9 @@ export interface StudioHooks {
   renderLighthouseReport(): void;
   applyLighthouseDefaults(): void;
   resetLighthouseForPage(url: string, testLighthouse: LighthouseReportResponse | null): void;
+  // datalayer-view
+  renderDataLayer(): void;
+  resetDataLayerForPage(result: AnalysisResult): void;
   // keys-view
   openApiKeysPage(): void;
   closeApiKeysPage(): void;
@@ -298,6 +305,7 @@ export function createInitialState(): StudioState {
     lighthouseSearch: '',
     lighthouseLoading: false,
     lighthouseData: null,
+    datalayerData: null,
     onPageSource: null,
     onPageResult: null,
     onPageError: null,
