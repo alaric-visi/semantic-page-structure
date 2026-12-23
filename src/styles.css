@@ -1017,6 +1017,8 @@ body {
   display: none;
   flex-direction: column;
   flex: 1 0 auto;
+  min-width: 0;
+  max-width: 100%;
   overflow: visible;
 }
 
@@ -1165,6 +1167,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 #page-structure-studio .bento-card-tall {
@@ -2163,6 +2168,9 @@ body {
   display: flex;
   flex-direction: column;
   flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -2171,6 +2179,9 @@ body {
 
 #page-structure-studio .jg-scroll {
   flex: 0 0 auto;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   overflow-x: auto;
   overflow-y: visible;
   padding: 14px 16px;
@@ -6992,11 +7003,15 @@ body {
    WORKSPACE -> DataLayer & Structured Data Audit (#p-datalayer, .dl-*)
    ========================================================================== */
 
+#page-structure-studio #datalayer-content,
 #page-structure-studio .dl-wrap {
   display: flex;
   flex-direction: column;
   gap: 18px;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 #page-structure-studio .dl-toolbar {
@@ -7032,6 +7047,8 @@ body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 #page-structure-studio .dl-issue-card,
@@ -7044,6 +7061,9 @@ body {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 #page-structure-studio .dl-issue-card.is-error,
@@ -7124,8 +7144,64 @@ body {
 
 #page-structure-studio .dl-json-pre {
   max-height: 280px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   margin: 0;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#page-structure-studio .dl-json-pre.is-json {
+  max-height: none;
+  overflow: visible;
+  margin-top: 12px;
+}
+
+#page-structure-studio #p-datalayer .json-grid-container .jg-table,
+#page-structure-studio #p-datalayer .json-grid-container .jg-data-table {
+  width: 100%;
+  max-width: 100%;
+}
+
+#page-structure-studio #p-datalayer .json-grid-container .jg-table td,
+#page-structure-studio #p-datalayer .json-grid-container .jg-table th,
+#page-structure-studio #p-datalayer .json-grid-container .jg-data-cell,
+#page-structure-studio #p-datalayer .json-grid-container .jg-primitive,
+#page-structure-studio #p-datalayer .json-grid-container .jg-value,
+#page-structure-studio #p-datalayer .json-grid-container .jg-string,
+#page-structure-studio #p-datalayer .json-grid-container .jg-preview,
+#page-structure-studio #p-datalayer .json-grid-container .jg-card-value {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+#page-structure-studio #p-datalayer .json-grid-container .jg-key-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 6.5rem;
+  max-width: 14rem;
+}
+
+#page-structure-studio #p-datalayer .json-grid-container .jg-data-table thead th {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+#page-structure-studio #p-datalayer .json-grid-container .jg-data-cell {
+  max-width: 36ch;
+}
+
+#page-structure-studio #p-datalayer .json-grid-container .jg-col-compact,
+#page-structure-studio #p-datalayer .json-grid-container .jg-col-compact .jg-primitive,
+#page-structure-studio #p-datalayer .json-grid-container .jg-col-compact .jg-value {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 #page-structure-studio .dl-tracking-grid {
